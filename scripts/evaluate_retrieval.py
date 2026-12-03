@@ -48,10 +48,15 @@ def evaluate_retrieval():
         # Search
         try:
             search_results = search_similar(question, project_id, top_k=5)
-            retrieved_docs = {r["doc_id"] for r in search_results}
+            retrieved_ids = [r["doc_id"] for r in search_results]  # ordered: index 0 = rank 1
+            retrieved_docs = set(retrieved_ids)
 
             # Check hit: ANY overlap between relevant and retrieved
             hit = bool(relevant_docs & retrieved_docs)
+
+            # Rank of the first relevant doc (1-based); None if not in top-5
+            rank = next((i + 1 for i, d in enumerate(retrieved_ids) if d in relevant_docs), None)
+            reciprocal_rank = 1 / rank if rank else 0.0
 
             if hit:
                 hits += 1
@@ -64,9 +69,11 @@ def evaluate_retrieval():
                 "question": question,
                 "project_id": project_id,
                 "relevant_docs": list(relevant_docs),
-                "retrieved_docs": list(retrieved_docs),
+                "retrieved_docs": retrieved_ids,
                 "top_doc": search_results[0]["doc_id"] if search_results else None,
                 "top_similarity": search_results[0]["similarity"] if search_results else 0.0,
+                "rank": rank,
+                "reciprocal_rank": reciprocal_rank,
                 "hit": hit,
             })
 
@@ -80,6 +87,8 @@ def evaluate_retrieval():
                 "relevant_docs": list(relevant_docs),
                 "retrieved_docs": [],
                 "error": str(e),
+                "rank": None,
+                "reciprocal_rank": 0.0,
                 "hit": False,
             })
 
@@ -87,6 +96,9 @@ def evaluate_retrieval():
     total = len(gold_cases)
     recall_at_5 = hits / total if total > 0 else 0.0
     passed = hits >= GATE_THRESHOLD
+    top1_hits = sum(1 for r in results if r.get("rank") == 1)
+    top1_accuracy = top1_hits / total if total > 0 else 0.0
+    mrr = sum(r.get("reciprocal_rank", 0.0) for r in results) / total if total > 0 else 0.0
 
     # Save results
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -96,6 +108,9 @@ def evaluate_retrieval():
         "misses": total - hits - errors,
         "errors": errors,
         "recall_at_5": recall_at_5,
+        "top1_hits": top1_hits,
+        "top1_accuracy": top1_accuracy,
+        "mrr": mrr,
         "threshold": GATE_THRESHOLD,
         "pass": passed,
         "results": results
@@ -111,6 +126,8 @@ def evaluate_retrieval():
     print(f"Misses:           {total - hits - errors}")
     print(f"Errors:           {errors}")
     print(f"Recall@5:         {hits}/{total} = {recall_at_5:.1%}")
+    print(f"Top-1 accuracy:   {top1_hits}/{total} = {top1_accuracy:.1%}")
+    print(f"MRR (top-5):      {mrr:.3f}")
     print(f"Threshold:        ≥{GATE_THRESHOLD}/{total} ({GATE_THRESHOLD / total:.0%})")
     print(f"Result:           {'✅ PASS' if passed else '❌ FAIL'}")
     print("=" * 60)
