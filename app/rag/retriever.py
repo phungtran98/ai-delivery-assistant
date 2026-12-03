@@ -1,0 +1,86 @@
+"""
+Vector similarity search with project isolation
+"""
+import os
+import psycopg
+from openai import OpenAI
+
+
+def search_similar(
+        query: str,
+        project_id: str,
+        top_k: int = 5
+) -> list[dict]:
+    """
+    Search similar chunks with project filtering
+
+    Args:
+        query: Search query
+        project_id: ALPHA, BETA, or GAMMA
+        top_k: Number of results (default 5 for Recall@5)
+
+    Returns:
+        List of dicts with: doc_id, text, similarity, source_path, project_id
+
+    Security: Filters project_id IN SQL WHERE clause (not after fetch)
+    """
+    # Setup
+    db_url = os.environ["DATABASE_URL"]
+    api_key = os.environ["OPENAI_API_KEY"]
+    base_url = os.environ["OPENAI_BASE_URL"]
+    model = os.environ["EMBEDDING_MODEL"]
+
+    client = OpenAI(api_key=api_key, base_url=base_url)
+
+    # Get query embedding
+    try:
+        response = client.embeddings.create(
+            model=model,
+            input=query
+        )
+        query_embedding = response.data[0].embedding
+    except Exception as e:
+        raise RuntimeError(f"Failed to get query embedding: {e}")
+
+    # Search in database with project filter
+    # CRITICAL: WHERE project_id = %s BEFORE vector search
+    sql = """
+        SELECT
+            doc_id,
+            text,
+            source_path,
+            project_id,
+            chunk_index,
+            1 - (embedding <=> %s::vector) as similarity
+        FROM document_chunks
+        WHERE project_id = %s
+        ORDER BY embedding <=> %s::vector
+        LIMIT %s;
+    """
+
+    try:
+        with psycopg.connect(db_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, (
+                    query_embedding,  # For similarity calculation
+                    project_id,  # Filter: WHERE project_id = ...
+                    query_embedding,  # For ORDER BY
+                    top_k
+                ))
+                rows = cur.fetchall()
+    except Exception as e:
+        raise RuntimeError(f"Database query failed: {e}")
+
+    # Format results
+    results = []
+    for row in rows:
+        results.append({
+            "doc_id": row[0],
+            "text": row[1],
+            "source_path": row[2],
+            "project_id": row[3],
+            "chunk_index": row[4],
+            "similarity": float(row[5])
+        })
+
+    return results
