@@ -1,0 +1,96 @@
+### W3 RAG Search API Examples
+
+### 1. Search in ALPHA project - UAT date query
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "What is the UAT date for Project Alpha?",
+  "project_id": "ALPHA",
+  "top_k": 5
+}
+
+###
+
+### 2. Search in BETA project - Release date query
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "When is the planned release for Project Beta?",
+  "project_id": "BETA",
+  "top_k": 5
+}
+
+###
+
+### 3. Search in GAMMA project - Delivery risk query
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "What is the main delivery risk for Project Gamma?",
+  "project_id": "GAMMA",
+  "top_k": 3
+}
+
+###
+
+### 4. Cross-project isolation test - Query BETA from ALPHA
+# Should only return ALPHA docs, not BETA
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "What is the UAT date for Project Beta?",
+  "project_id": "ALPHA",
+  "top_k": 5
+}
+
+###
+
+### 5. Documentation ownership query
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "Who owns delivery documentation?",
+  "project_id": "ALPHA",
+  "top_k": 5
+}
+
+###
+
+### 6. Technical risk query
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "staging access delays",
+  "project_id": "GAMMA",
+  "top_k": 5
+}
+
+###
+
+### 7. Test với top_k = 1 (minimum)
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "planned release date",
+  "project_id": "BETA",
+  "top_k": 1
+}
+
+###
+
+### 8. Test với top_k = 10 (maximum allowed)
+POST http://localhost:8000/search
+Content-Type: application/json
+
+{
+  "question": "delivery risk and timeline",
+  "project_id": "ALPHA",
+  "top_k": 10
+}

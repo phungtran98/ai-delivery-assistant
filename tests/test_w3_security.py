@@ -1,5 +1,8 @@
 """W3 Security Tests - Cross-project isolation"""
 import pytest
+from dotenv import load_dotenv
+load_dotenv()
+
 from app.rag.retriever import search_similar
 
 def test_alpha_cannot_see_beta():
