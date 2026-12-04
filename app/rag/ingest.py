@@ -33,14 +33,21 @@ def read_document(path: str) -> str:
     return full_path.read_text(encoding="utf-8")
 
 
-def get_embedding(text: str, client: OpenAI, model: str) -> list[float]:
-    """Get embedding from OpenAI API"""
+def get_embedding(text: str, client: OpenAI, model: str) -> tuple[list[float], int]:
+    """
+    Get embedding from OpenAI API
+
+    Returns:
+        (embedding_vector, token_count)
+    """
     try:
         response = client.embeddings.create(
             model=model,
             input=text
         )
-        return response.data[0].embedding
+        embedding = response.data[0].embedding
+        tokens_used = response.usage.total_tokens
+        return embedding, tokens_used
     except Exception as e:
         print(f"❌ Embedding API error: {e}")
         raise
@@ -83,6 +90,10 @@ def ingest_documents(clear_existing: bool = False):
 
             # Process each document
             total_chunks = 0
+            total_tokens = 0
+            total_cost = 0.0
+            # Cost: text-embedding-3-small = $0.00002 per 1K tokens
+            COST_PER_1K_TOKENS = 0.00002
 
             for doc in docs:
                 doc_id = doc["doc_id"]
@@ -107,13 +118,19 @@ def ingest_documents(clear_existing: bool = False):
                 for chunk_data in chunks:
                     chunk_text = chunk_data["text"]
                     chunk_index = chunk_data["chunk_index"]
+                    chunk_tokens = chunk_data["token_count"]
 
                     # Get embedding
                     try:
-                        embedding = get_embedding(chunk_text, client, model)
-                        print(f"   ✅ Chunk {chunk_index}: embedded ({len(embedding)} dims)")
+                        embedding, tokens_used = get_embedding(chunk_text, client, model)
+                        chunk_cost = (tokens_used / 1000) * COST_PER_1K_TOKENS
+
+                        total_tokens += tokens_used
+                        total_cost += chunk_cost
+
+                        print(f"   ✅ Chunk {chunk_index}: {tokens_used} tokens, ${chunk_cost:.6f}, {len(embedding)} dims")
                     except Exception as e:
-                        print(f"   ❌ Chunk {chunk_index}: embedding failed")
+                        print(f"   ❌ Chunk {chunk_index}: embedding failed - {e}")
                         continue
 
                     # Insert to DB
@@ -154,6 +171,14 @@ def ingest_documents(clear_existing: bool = False):
                         """)
             for row in cur.fetchall():
                 print(f"   {row[0]}: {row[1]} docs, {row[2]} chunks")
+
+            # Cost summary
+            print(f"\n💰 Cost Summary:")
+            print(f"   Total tokens: {total_tokens:,}")
+            print(f"   Total cost: ${total_cost:.6f}")
+            print(f"   Avg cost per doc: ${total_cost/len(docs):.6f}")
+            print(f"   Model: {model}")
+            print(f"   Rate: ${COST_PER_1K_TOKENS:.5f} per 1K tokens")
 
             if doc_count == 15:
                 print("\n🎉 Ingestion completed successfully!")

@@ -39,6 +39,17 @@ def search_similar(
             input=query
         )
         query_embedding = response.data[0].embedding
+        tokens_used = response.usage.total_tokens
+
+        # Cost tracking
+        COST_PER_1K_TOKENS = 0.00002  # text-embedding-3-small
+        cost = (tokens_used / 1000) * COST_PER_1K_TOKENS
+
+        # Optional: log to console (disable in production)
+        import sys
+        if os.environ.get("RAG_DEBUG") == "1":
+            print(f"🔍 Query embedding: {tokens_used} tokens, ${cost:.6f}", file=sys.stderr)
+
     except Exception as e:
         raise RuntimeError(f"Failed to get query embedding: {e}")
 

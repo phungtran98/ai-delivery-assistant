@@ -20,20 +20,42 @@
 - `scripts/evaluate_retrieval.py` - Recall@5 evaluation script
 - `tests/test_w3_security.py` - Cross-project isolation tests
 
-### Architecture
+### Architecture - Two Separate Flows
+
+**1. INGEST Flow (Offline - run once):**
 ```
-Documents (15 files)
+15 Documents (ALPHA/BETA/GAMMA)
     ↓
-Chunker (tiktoken, cl100k_base encoding)
+Read manifest.json + file paths
     ↓
-OpenAI Embeddings API (1536 dim)
+Chunker (600 tokens, 100 overlap, tiktoken)
     ↓
-PostgreSQL + pgvector (cosine similarity)
+OpenAI Embeddings API (text-embedding-3-small, 1536 dim)
     ↓
-Retriever (top-k + SQL project filter)
+INSERT INTO document_chunks (doc_id, project_id, text, embedding, ...)
     ↓
-FastAPI /search endpoint
+PostgreSQL + pgvector (15 docs stored)
 ```
+
+**2. RETRIEVE Flow (Online - mỗi request `/search`):**
+```
+Client: POST /search {question, project_id, top_k}
+    ↓
+Embed question (cùng model như ingest)
+    ↓
+SQL Query:
+  SELECT ... FROM document_chunks
+  WHERE project_id = ? (← SECURITY: filter trước)
+  ORDER BY embedding <=> query_vector (← cosine distance)
+  LIMIT top_k
+    ↓
+Return top-k chunks (doc_id, text, similarity, ...)
+```
+
+**Key separation:**
+- Ingest = **WRITE** to DB (offline, 1 lần)
+- Retrieve = **READ** from DB (online, mỗi query)
+- Database là bridge giữa 2 flows
 
 ## How to run
 
