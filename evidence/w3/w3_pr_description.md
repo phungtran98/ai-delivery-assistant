@@ -101,11 +101,17 @@ Total: 15 documents indexed
 | Metric | Requirement | Actual | Status |
 |--------|-------------|--------|--------|
 | Recall@5 | ≥16/20 (80%) | **20/20 (100%)** | ✅ PASS |
+| Top-1 Accuracy | — | 20% (4/20) | ℹ️ Insight |
+| MRR | — | 0.474 | ℹ️ Insight |
 | Cross-project leaks | 0 | 0 | ✅ PASS |
 | Documents indexed | 15 | 15 | ✅ PASS |
 | Security tests | All pass | 5/5 passed | ✅ PASS |
 
-**Perfect score**: 20/20 queries hit relevant docs trong top-5 (vượt target 80%)
+**Perfect recall**: 20/20 queries hit relevant docs trong top-5 (vượt target 80%)
+
+**Additional metrics explained:**
+- **Top-1 Accuracy (20%)**: 4/20 queries có relevant doc ở rank 1 → ranking order có thể improve với reranking
+- **MRR (0.474)**: Mean Reciprocal Rank ≈ average rank 2.1 → baseline tốt, có thể push to 0.6+ với cross-encoder
 
 ### Security validation
 - ✅ ALPHA queries chỉ return ALPHA docs
@@ -151,9 +157,14 @@ Total: 15 documents indexed
 - Prioritize correctness + security over optimization
 
 ## Evidence files
-- `evidence/w3/w3_retrieval_eval.json` - Full evaluation results (20 queries)
+- `evidence/w3/w3_retrieval_eval.json` - Full evaluation results (20 queries với rank, MRR)
+- `evidence/w3/w3_evaluation_report.html` - Interactive HTML report với filters, rank badges
+- `evidence/w3/w3_presentation_slides.html` - Full presentation deck (13 slides)
 - `evidence/w3/w3_walkthrough.md` - Implementation guide + architecture
+- `evidence/w3/w3_presentation_boss.md` - Detailed demo script với metrics explanation
+- `evidence/w3/w3_demo_script.md` - 7-minute demo flow với Q&A prep
 - `evidence/w3/search_examples.http` - HTTP request examples (8 test cases)
+- `scripts/generate_html_report.py` - HTML report generator từ JSON
 
 ## Demo link
 Local: http://localhost:8000/docs (OpenAPI UI với `/search` endpoint)

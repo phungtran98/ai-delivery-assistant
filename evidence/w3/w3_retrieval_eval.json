@@ -4,6 +4,9 @@
   "misses": 0,
   "errors": 0,
   "recall_at_5": 1.0,
+  "top1_hits": 4,
+  "top1_accuracy": 0.2,
+  "mrr": 0.4741666666666666,
   "threshold": 16,
   "pass": true,
   "results": [
@@ -15,14 +18,16 @@
         "REQ-01"
       ],
       "retrieved_docs": [
-        "TEC-02",
         "REQ-04",
+        "REQ-01",
+        "TEC-02",
         "PM-03",
-        "TEC-05",
-        "REQ-01"
+        "TEC-05"
       ],
       "top_doc": "REQ-04",
-      "top_similarity": 0.7490446838205309,
+      "top_similarity": 0.7490517326282156,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
       "hit": true
     },
     {
@@ -33,14 +38,16 @@
         "REQ-02"
       ],
       "retrieved_docs": [
+        "REQ-02",
         "PM-01",
         "PM-04",
         "TEC-03",
-        "REQ-02",
         "REQ-05"
       ],
       "top_doc": "REQ-02",
       "top_similarity": 0.6447309051768167,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
       "hit": true
     },
     {
@@ -51,14 +58,16 @@
         "REQ-03"
       ],
       "retrieved_docs": [
-        "REQ-03",
-        "TEC-04",
         "PM-02",
+        "TEC-04",
         "TEC-01",
+        "REQ-03",
         "PM-05"
       ],
       "top_doc": "PM-02",
-      "top_similarity": 0.6710567957790725,
+      "top_similarity": 0.6710558226305262,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
       "hit": true
     },
     {
@@ -71,12 +80,14 @@
       "retrieved_docs": [
         "TEC-02",
         "REQ-04",
+        "REQ-01",
         "PM-03",
-        "TEC-05",
-        "REQ-01"
+        "TEC-05"
       ],
       "top_doc": "TEC-02",
       "top_similarity": 0.5468961066621426,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
       "hit": true
     },
     {
@@ -87,14 +98,16 @@
         "REQ-05"
       ],
       "retrieved_docs": [
-        "PM-01",
-        "PM-04",
-        "TEC-03",
         "REQ-02",
-        "REQ-05"
+        "PM-01",
+        "REQ-05",
+        "PM-04",
+        "TEC-03"
       ],
       "top_doc": "REQ-02",
       "top_similarity": 0.6655972988313966,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
       "hit": true
     },
     {
@@ -105,14 +118,16 @@
         "TEC-01"
       ],
       "retrieved_docs": [
-        "REQ-03",
         "TEC-04",
-        "PM-02",
         "TEC-01",
+        "REQ-03",
+        "PM-02",
         "PM-05"
       ],
       "top_doc": "TEC-04",
-      "top_similarity": 0.6244615969990436,
+      "top_similarity": 0.6244686305495757,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
       "hit": true
     },
     {
@@ -124,13 +139,15 @@
       ],
       "retrieved_docs": [
         "TEC-02",
-        "REQ-04",
-        "PM-03",
         "TEC-05",
-        "REQ-01"
+        "REQ-01",
+        "PM-03",
+        "REQ-04"
       ],
       "top_doc": "TEC-02",
-      "top_similarity": 0.5826050727834099,
+      "top_similarity": 0.5826228374842702,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
       "hit": true
     },
     {
@@ -142,13 +159,15 @@
       ],
       "retrieved_docs": [
         "PM-01",
-        "PM-04",
         "TEC-03",
-        "REQ-02",
-        "REQ-05"
+        "PM-04",
+        "REQ-05",
+        "REQ-02"
       ],
       "top_doc": "PM-01",
       "top_similarity": 0.6155622105216241,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
       "hit": true
     },
     {
@@ -159,14 +178,16 @@
         "TEC-04"
       ],
       "retrieved_docs": [
-        "REQ-03",
+        "PM-05",
         "TEC-04",
-        "PM-02",
         "TEC-01",
-        "PM-05"
+        "PM-02",
+        "REQ-03"
       ],
       "top_doc": "PM-05",
-      "top_similarity": 0.6915973186799923,
+      "top_similarity": 0.6915840052151512,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
       "hit": true
     },
     {
@@ -178,13 +199,15 @@
       ],
       "retrieved_docs": [
         "TEC-02",
-        "REQ-04",
         "PM-03",
+        "REQ-01",
         "TEC-05",
-        "REQ-01"
+        "REQ-04"
       ],
       "top_doc": "TEC-02",
-      "top_similarity": 0.5660902811847172,
+      "top_similarity": 0.5660643119391826,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
       "hit": true
     },
     {
@@ -196,13 +219,15 @@
       ],
       "retrieved_docs": [
         "PM-01",
-        "PM-04",
         "TEC-03",
         "REQ-02",
+        "PM-04",
         "REQ-05"
       ],
       "top_doc": "PM-01",
       "top_similarity": 0.6755009433958243,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
       "hit": true
     },
     {
@@ -213,14 +238,16 @@
         "PM-02"
       ],
       "retrieved_docs": [
-        "REQ-03",
+        "PM-05",
+        "TEC-01",
         "TEC-04",
         "PM-02",
-        "TEC-01",
-        "PM-05"
+        "REQ-03"
       ],
       "top_doc": "PM-05",
       "top_similarity": 0.6096358934981507,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
       "hit": true
     },
     {
@@ -231,14 +258,16 @@
         "PM-03"
       ],
       "retrieved_docs": [
-        "TEC-02",
         "REQ-04",
+        "REQ-01",
+        "TEC-02",
         "PM-03",
-        "TEC-05",
-        "REQ-01"
+        "TEC-05"
       ],
       "top_doc": "REQ-04",
       "top_similarity": 0.7490341502495679,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
       "hit": true
     },
     {
@@ -249,14 +278,16 @@
         "PM-04"
       ],
       "retrieved_docs": [
+        "REQ-02",
         "PM-01",
         "PM-04",
         "TEC-03",
-        "REQ-02",
         "REQ-05"
       ],
       "top_doc": "REQ-02",
       "top_similarity": 0.6447309051768167,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
       "hit": true
     },
     {
@@ -267,14 +298,16 @@
         "PM-05"
       ],
       "retrieved_docs": [
-        "REQ-03",
-        "TEC-04",
         "PM-02",
+        "TEC-04",
         "TEC-01",
+        "REQ-03",
         "PM-05"
       ],
       "top_doc": "PM-02",
-      "top_similarity": 0.6710567957790725,
+      "top_similarity": 0.6709785029780754,
+      "rank": 5,
+      "reciprocal_rank": 0.2,
       "hit": true
     },
     {
@@ -287,12 +320,14 @@
       "retrieved_docs": [
         "TEC-02",
         "REQ-04",
+        "REQ-01",
         "PM-03",
-        "TEC-05",
-        "REQ-01"
+        "TEC-05"
       ],
       "top_doc": "TEC-02",
       "top_similarity": 0.5468961066621426,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
       "hit": true
     },
     {
@@ -303,14 +338,16 @@
         "REQ-02"
       ],
       "retrieved_docs": [
-        "PM-01",
-        "PM-04",
-        "TEC-03",
         "REQ-02",
-        "REQ-05"
+        "PM-01",
+        "REQ-05",
+        "PM-04",
+        "TEC-03"
       ],
       "top_doc": "REQ-02",
-      "top_similarity": 0.6656040569774332,
+      "top_similarity": 0.6655806917776302,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
       "hit": true
     },
     {
@@ -321,14 +358,16 @@
         "REQ-03"
       ],
       "retrieved_docs": [
-        "REQ-03",
         "TEC-04",
-        "PM-02",
         "TEC-01",
+        "REQ-03",
+        "PM-02",
         "PM-05"
       ],
       "top_doc": "TEC-04",
       "top_similarity": 0.6244615969990436,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
       "hit": true
     },
     {
@@ -340,13 +379,15 @@
       ],
       "retrieved_docs": [
         "TEC-02",
-        "REQ-04",
-        "PM-03",
         "TEC-05",
-        "REQ-01"
+        "REQ-01",
+        "PM-03",
+        "REQ-04"
       ],
       "top_doc": "TEC-02",
-      "top_similarity": 0.5826654253875677,
+      "top_similarity": 0.5826050727834099,
+      "rank": 5,
+      "reciprocal_rank": 0.2,
       "hit": true
     },
     {
@@ -358,13 +399,15 @@
       ],
       "retrieved_docs": [
         "PM-01",
-        "PM-04",
         "TEC-03",
-        "REQ-02",
-        "REQ-05"
+        "PM-04",
+        "REQ-05",
+        "REQ-02"
       ],
       "top_doc": "PM-01",
       "top_similarity": 0.6155622105216241,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
       "hit": true
     }
   ]
