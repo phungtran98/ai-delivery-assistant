@@ -58,6 +58,94 @@ Test và eval:
 - Error reasons: [evidence/w2/w2_error_reasons.md](evidence/w2/w2_error_reasons.md)
 - HTTP examples: [evidence/w2/analyze_meeting.http](evidence/w2/analyze_meeting.http)
 
+### W3 RAG Infrastructure – Semantic Search with pgvector
+**Goal**: Build retrieval foundation cho RAG Q&A (W4) - semantic search với project isolation.
+
+**Setup database:**
+```bash
+# Start PostgreSQL với pgvector extension
+docker compose up -d db
+
+# Initialize schema
+python app/rag/init_db.py
+```
+
+**Ingest documents:**
+```bash
+# Index 15 documents vào vector DB
+python app/rag/ingest.py
+# Expected: 15 docs indexed (5 ALPHA + 5 BETA + 5 GAMMA)
+
+# Verify
+docker exec -i ai-delivery-assistant-db-1 psql -U training -d aibootcamp -c \
+  "SELECT project_id, COUNT(DISTINCT doc_id) as docs FROM document_chunks GROUP BY project_id;"
+```
+
+**Run API:**
+```bash
+uvicorn app.main:app --reload --port 8000
+# OpenAPI docs: http://127.0.0.1:8000/docs
+```
+
+**Test search:**
+```bash
+# Search trong project ALPHA
+curl -X POST http://127.0.0.1:8000/search \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "question": "What is the UAT date for Project Alpha?",
+    "project_id": "ALPHA",
+    "top_k": 5
+  }'
+
+# Expected: 5 results, all có project_id = "ALPHA"
+```
+
+**Evaluate Recall@5:**
+```bash
+python scripts/evaluate_retrieval.py
+# Target: ≥16/20 (80%)
+# Actual: 20/20 (100%) ✅
+```
+
+**Security tests:**
+```bash
+pytest -q tests/test_w3_security.py
+# Expected: 5 passed (cross-project isolation)
+```
+
+**Key metrics:**
+- **Recall@5**: 100% (20/20 hits) - vượt target 80%
+- **Top-1 Accuracy**: 20% (4/20) - relevant doc ở rank 1
+- **MRR**: 0.474 - average rank ~2.1
+- **Cross-project leaks**: 0
+
+**Architecture:**
+```
+15 Documents → Chunker (600 tokens) → OpenAI Embeddings (1536 dim)
+     ↓
+PostgreSQL + pgvector (cosine similarity, ivfflat index)
+     ↓
+Semantic Search (top-k + SQL project filter)
+     ↓
+FastAPI /search endpoint
+```
+
+**Trade-offs:**
+- Embedding: `text-embedding-3-small` (cost/quality balance)
+- Chunk: 600 tokens, 100 overlap (docs ngắn → 1 chunk/doc)
+- Similarity: Cosine distance (normalized embeddings)
+- Index: ivfflat (đủ cho 15 docs)
+- Security: SQL WHERE filter (không post-filter)
+
+**Evidence:**
+- Walkthrough: [evidence/w3/w3_walkthrough.md](evidence/w3/w3_walkthrough.md)
+- Evaluation: [evidence/w3/w3_retrieval_eval.json](evidence/w3/w3_retrieval_eval.json)
+- HTML Report: [evidence/w3/w3_evaluation_report.html](evidence/w3/w3_evaluation_report.html) (interactive với rank badges)
+- Presentation: [evidence/w3/w3_presentation_slides.html](evidence/w3/w3_presentation_slides.html) (13 slides)
+- Demo Script: [evidence/w3/w3_demo_script.md](evidence/w3/w3_demo_script.md)
+- HTTP Examples: [evidence/w3/search_examples.http](evidence/w3/search_examples.http)
+
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)
 - `data/jira/issues.json`: 30 sample issue records for Projects ALPHA/BETA/GAMMA

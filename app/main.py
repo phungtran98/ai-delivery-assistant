@@ -8,6 +8,9 @@ from app.schemas import MeetingRequest, Summary
 from app.scoring import check
 from app.services.llm import analyze, judge_summary, LLMError
 
+from app.rag.retriever import search_similar
+from app.schemas import SearchRequest, SearchResponse, SearchResult
+
 app = FastAPI(title="Delivery Assistant W2")
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,3 +80,31 @@ def demo_judge_summary(req: JudgeSummaryRequest):
         "expected_summary": req.expected_summary,
         "predicted_summary": req.predicted_summary,
     }
+
+
+@app.post("/search", response_model=SearchResponse)
+def search_documents(req: SearchRequest):
+    """
+    Semantic search trong documents của project
+
+    - **question**: Câu hỏi tìm kiếm
+    - **project_id**: ALPHA, BETA, hoặc GAMMA
+    - **top_k**: Số kết quả trả về (default 5, max 10)
+
+    Returns:
+        Top-K chunks có similarity cao nhất, chỉ từ project được chỉ định
+
+    Security:
+        Filter project_id trong SQL WHERE clause để đảm bảo không leak cross-project
+    """
+    try:
+        results = search_similar(req.question, req.project_id, req.top_k)
+
+        return SearchResponse(
+            results=[SearchResult(**r) for r in results],
+            query=req.question,
+            project_id=req.project_id,
+            count=len(results)
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
