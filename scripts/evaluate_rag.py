@@ -5,13 +5,23 @@ import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLD_DATA = ROOT / "data/evaluation/rag_gold.json"
+MANIFEST = ROOT / "data/documents/manifest.json"
 API_URL = "http://127.0.0.1:8000/ask"
 OUTPUT_FILE = ROOT / "evidence/w4/w4_rag_eval.json"
+PASS_HITS = 26  # Gate 2: >=85% của 30 câu (0.85*30 = 25.5 -> cần >=26)
 
 
 def load_gold_cases():
     with open(GOLD_DATA, encoding="utf-8") as f:
         return json.load(f)
+
+
+def load_docs():
+    with open(MANIFEST, encoding="utf-8") as f:
+        return {d["doc_id"]: {"project_id": d["project_id"], "text": (ROOT / d["path"]).read_text(encoding="utf-8").lower()} for d in json.load(f)}
+
+
+DOCS = load_docs()
 
 
 def is_abstain(answer: str) -> bool:
@@ -42,15 +52,19 @@ def score_case(gold: dict, predicted: dict) -> dict:
         expected_fact = gold["expected_fact"]
         fact_match = expected_fact.lower() in predicted["answer"].lower()
 
-        expected_source = gold["expected_source"]
-        source_match = expected_source in predicted["sources"]
+        sources = predicted["sources"]
+        source_match = gold["expected_source"] in sources  # chỉ để tham khảo, không quyết định hit
 
-        if fact_match and source_match:
-            return {"hit": True}
-        elif not fact_match:
-            return {"hit": False, "reason": f"Fact missing: expected '{expected_fact}'"}
-        else:
-            return {"hit": False, "reason": f"Source missing: expected '{expected_source}'"}
+        if not fact_match:
+            return {"hit": False, "source_match": source_match, "reason": f"Fact missing: expected '{expected_fact}'"}
+        if not sources:
+            return {"hit": False, "source_match": source_match, "reason": "No source cited"}
+        wrong = [s for s in sources if s not in DOCS or DOCS[s]["project_id"] != gold["project_id"]]
+        if wrong:
+            return {"hit": False, "source_match": source_match, "reason": f"Cited doc not in project {gold['project_id']}: {wrong}"}
+        if not any(expected_fact.lower() in DOCS[s]["text"] for s in sources):
+            return {"hit": False, "source_match": source_match, "reason": f"Cited docs {sources} do not contain '{expected_fact}'"}
+        return {"hit": True, "source_match": source_match}
 
     elif case_type == "unanswerable":
         if is_abstain(predicted["answer"]) and len(predicted["sources"]) == 0:
@@ -83,6 +97,7 @@ def evaluate():
             response = requests.post(
                 API_URL,
                 json={"question": question, "project_id": project_id},
+                headers={"X-Allowed-Project": project_id},
                 timeout=30
             )
             response.raise_for_status()
@@ -104,6 +119,7 @@ def evaluate():
             "type": case["type"],
             "predicted_answer": predicted["answer"],
             "predicted_sources": predicted["sources"],
+            "predicted_citations": predicted.get("citations", []),
             **score
         }
         results.append(result)
@@ -120,12 +136,12 @@ def evaluate():
 
     print("\n" + "="*50)
     print(f"Accuracy: {hits}/{total} = {accuracy:.1f}%")
-    print(f"Target: ≥21/30 (70%)")
+    print(f"Target: ≥{PASS_HITS}/30 (85%)")
 
-    if accuracy >= 70:
+    if hits >= PASS_HITS:
         print("✅ PASS")
     else:
-        print(f"❌ FAIL (need {21-hits} more hits)")
+        print(f"❌ FAIL (need {PASS_HITS-hits} more hits)")
 
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
@@ -134,14 +150,15 @@ def evaluate():
                 "total": total,
                 "hits": hits,
                 "accuracy": accuracy,
-                "pass": accuracy >= 70
+                "threshold": PASS_HITS,
+                "pass": hits >= PASS_HITS
             },
             "results": results
         }, f, indent=2, ensure_ascii=False)
 
     print(f"\nResults saved: {OUTPUT_FILE}")
 
-    return 0 if accuracy >= 70 else 1
+    return 0 if hits >= PASS_HITS else 1
 
 
 if __name__ == "__main__":

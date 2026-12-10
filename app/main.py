@@ -1,7 +1,11 @@
 import json
+import logging
+import os
+import time
+import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from app.schemas import MeetingRequest, Summary
@@ -13,6 +17,13 @@ from app.schemas import SearchRequest, SearchResponse, SearchResult, AskRequest,
 from app.rag.prompts import RAG_SYSTEM_PROMPT, build_rag_prompt
 from app.services.llm import generate_rag_answer
 
+# Log để debug /ask: LOG_LEVEL=INFO (mặc định) xem từng bước; LOG_LEVEL=DEBUG xem thêm prompt đầy đủ
+LOG_DIR = Path(__file__).resolve().parent.parent / "logs"  # logs/ nằm trong .gitignore, không commit
+LOG_DIR.mkdir(exist_ok=True)
+logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                    handlers=[logging.StreamHandler(), logging.FileHandler(LOG_DIR / "ask.log", encoding="utf-8")])
+logger = logging.getLogger("ask")
+
 app = FastAPI(title="Delivery Assistant W2")
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +32,14 @@ DEMO_PAGE = Path(__file__).resolve().parent / "static/demo.html"
 
 # Bảng map lỗi sang HTTP theo mục "Việc cần chốt" trong checklist
 STATUS = {"timeout": 504, "rate_limit": 429, "upstream": 502, "bad_output": 502}
+
+
+def require_project_access(x_allowed_project: str | None, project_id: str, tag: str):
+    """Kiểm tra quyền dự án TRƯỚC khi retrieve/gọi LLM (teaching mock giống mock_jira: header phải khớp project_id).
+    Header do client tự điền nên chưa phải xác thực thật (W7 thay bằng bearer token)."""
+    if x_allowed_project != project_id:
+        logger.warning("[%s] 403 X-Allowed-Project=%r không khớp project_id=%s", tag, x_allowed_project, project_id)
+        raise HTTPException(status_code=403, detail="forbidden_project")
 
 
 class CompareRequest(BaseModel):
@@ -85,7 +104,7 @@ def demo_judge_summary(req: JudgeSummaryRequest):
 
 
 @app.post("/search", response_model=SearchResponse)
-def search_documents(req: SearchRequest):
+def search_documents(req: SearchRequest, x_allowed_project: str | None = Header(default=None)):
     """
     Semantic search trong documents của project
 
@@ -97,8 +116,10 @@ def search_documents(req: SearchRequest):
         Top-K chunks có similarity cao nhất, chỉ từ project được chỉ định
 
     Security:
-        Filter project_id trong SQL WHERE clause để đảm bảo không leak cross-project
+        Header X-Allowed-Project phải khớp project_id (403 nếu không), rồi
+        filter project_id trong SQL WHERE clause để đảm bảo không leak cross-project
     """
+    require_project_access(x_allowed_project, req.project_id, "search")
     try:
         results = search_similar(req.question, req.project_id, req.top_k)
 
@@ -113,7 +134,7 @@ def search_documents(req: SearchRequest):
 
 
 @app.post("/ask", response_model=AskResponse)
-def ask_question(req: AskRequest):
+def ask_question(req: AskRequest, x_allowed_project: str | None = Header(default=None)):
     """
     Answer question using RAG (Retrieval-Augmented Generation)
 
@@ -129,14 +150,22 @@ def ask_question(req: AskRequest):
     - Unanswerable: "I don't have..." + sources=[]
     - Unauthorized: "I cannot..." + sources=[]
     """
+    rid = uuid.uuid4().hex[:8]  # id chung cho mọi dòng log của 1 request
+    t0 = time.perf_counter()
+    logger.info("[%s] [1] ask project=%s question=%r", rid, req.project_id, req.question)
+    require_project_access(x_allowed_project, req.project_id, rid)  # 403 trước khi retrieve/gọi LLM
     try:
+        t = time.perf_counter()
         chunks = search_similar(
             query=req.question,
             project_id=req.project_id,
             top_k=5
         )
+        logger.info("[%s] [2] retrieved n=%d ms=%.0f docs=%s", rid, len(chunks), (time.perf_counter() - t) * 1000,
+                    [f"{c['doc_id']}:{c['similarity']:.3f}" for c in chunks])
 
         if not chunks:
+            logger.warning("[%s] [2] no chunks for project=%s -> abstain (DB rỗng hoặc chưa ingest?)", rid, req.project_id)
             return AskResponse(
                 answer="I don't have that information in the available documents.",
                 sources=[],
@@ -144,19 +173,37 @@ def ask_question(req: AskRequest):
             )
 
         user_prompt = build_rag_prompt(req.question, chunks, req.project_id)
+        logger.info("[%s] [3] prompt chars=%d", rid, len(user_prompt))
+        logger.debug("[%s] [3] prompt:\n%s", rid, user_prompt)
 
+        t = time.perf_counter()
         result = generate_rag_answer(
             system_prompt=RAG_SYSTEM_PROMPT,
             user_prompt=user_prompt
         )
+        logger.info("[%s] [4] llm ms=%.0f sources=%s answer=%r", rid, (time.perf_counter() - t) * 1000,
+                    result["sources"], result["answer"][:200])
 
+        retrieved_ids = [c["doc_id"] for c in chunks]
+        stray = [s for s in result["sources"] if s not in retrieved_ids]
+        if stray:
+            logger.warning("[%s] [4] sources không nằm trong chunk đã truy xuất: %s", rid, stray)
+
+        # Đoạn nguyên văn lấy từ chunk đã truy xuất (không phải do LLM viết); nguồn LLM bịa sẽ không có đoạn nào
+        citations = [{"doc_id": c["doc_id"], "passage": c["text"], "chunk_index": c.get("chunk_index"), "source_path": c.get("source_path")}
+                     for c in chunks if c["doc_id"] in result["sources"]]
+
+        logger.info("[%s] [5] done citations=%d total_ms=%.0f", rid, len(citations), (time.perf_counter() - t0) * 1000)
         return AskResponse(
             answer=result["answer"],
             sources=result["sources"],
-            project_id=req.project_id
+            project_id=req.project_id,
+            citations=citations
         )
 
     except LLMError as e:
+        logger.warning("[%s] LLMError kind=%s total_ms=%.0f", rid, e.kind, (time.perf_counter() - t0) * 1000)
         raise HTTPException(status_code=STATUS[e.kind], detail=f"LLM service error: {e.kind}")
     except Exception as e:
+        logger.exception("[%s] unexpected error", rid)
         raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")

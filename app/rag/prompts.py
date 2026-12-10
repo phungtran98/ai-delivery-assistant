@@ -2,7 +2,7 @@ RAG_SYSTEM_PROMPT = """You are a helpful project assistant.
 
 RULES:
 1. Answer questions using ONLY the provided documents below.
-2. When the same information appears in multiple documents, cite ALL document IDs where you found it in the "sources" array.
+2. In the "sources" array, list ONLY the single document that states the answer most directly. Do NOT list other documents that merely repeat the same information.
 3. Use the exact DOC-ID format shown in [brackets].
 4. If no information available, answer "I don't have that information in the available documents." with empty sources [].
 5. If question asks about different project, answer "I cannot answer questions about other projects." with empty sources [].

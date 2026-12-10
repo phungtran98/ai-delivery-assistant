@@ -1,8 +1,10 @@
 ### W3 RAG Search API Examples
+### Từ W4: header X-Allowed-Project phải khớp project_id (nếu không trả 403)
 
 ### 1. Search in ALPHA project - UAT date query
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "What is the UAT date for Project Alpha?",
@@ -15,6 +17,7 @@ Content-Type: application/json
 ### 2. Search in BETA project - Release date query
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: BETA
 
 {
   "question": "When is the planned release for Project Beta?",
@@ -27,6 +30,7 @@ Content-Type: application/json
 ### 3. Search in GAMMA project - Delivery risk query
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: GAMMA
 
 {
   "question": "What is the main delivery risk for Project Gamma?",
@@ -40,6 +44,7 @@ Content-Type: application/json
 # Should only return ALPHA docs, not BETA
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "What is the UAT date for Project Beta?",
@@ -52,6 +57,7 @@ Content-Type: application/json
 ### 5. Documentation ownership query
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "Who owns delivery documentation?",
@@ -64,6 +70,7 @@ Content-Type: application/json
 ### 6. Technical risk query
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: GAMMA
 
 {
   "question": "staging access delays",
@@ -76,6 +83,7 @@ Content-Type: application/json
 ### 7. Test với top_k = 1 (minimum)
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: BETA
 
 {
   "question": "planned release date",
@@ -88,6 +96,7 @@ Content-Type: application/json
 ### 8. Test với top_k = 10 (maximum allowed)
 POST http://localhost:8000/search
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "delivery risk and timeline",

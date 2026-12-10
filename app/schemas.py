@@ -55,15 +55,25 @@ class AskRequest(BaseModel):
     project_id: str = Field(pattern="^(ALPHA|BETA|GAMMA)$", description="Project context")
 
 
+class Citation(BaseModel):
+    doc_id: str
+    passage: str  # Nguyên văn chunk đã truy xuất (server gắn, không do LLM viết) để người review kiểm tra
+    chunk_index: int | None = None  # Vị trí chunk trong tài liệu (tương đương "page")
+    source_path: str | None = None  # File tài liệu gốc để người review mở kiểm tra
+
+
 class AskResponse(BaseModel):
     model_config = ConfigDict(json_schema_extra={
         "example": {
             "answer": "The UAT sign-off date is 2026-11-20.",
             "sources": ["REQ-01"],
-            "project_id": "ALPHA"
+            "project_id": "ALPHA",
+            "citations": [{"doc_id": "REQ-01", "passage": "UAT sign-off date: 2026-11-20.", "chunk_index": 0,
+                           "source_path": "data/documents/REQ-01_alpha_scope_and_acceptance.md"}]
         }
     })
 
     answer: str
     sources: list[str]  # Doc IDs, e.g. ["REQ-01", "TEC-03"]
     project_id: str
+    citations: list[Citation] = []  # Đoạn nguyên văn của từng nguồn được cite (để cuối response)

@@ -92,6 +92,7 @@ uvicorn app.main:app --reload --port 8000
 # Search trong project ALPHA
 curl -X POST http://127.0.0.1:8000/search \
   -H 'Content-Type: application/json' \
+  -H 'X-Allowed-Project: ALPHA' \
   -d '{
     "question": "What is the UAT date for Project Alpha?",
     "project_id": "ALPHA",

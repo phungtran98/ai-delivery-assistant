@@ -3,6 +3,7 @@
 ### 1. Answerable - UAT date
 POST http://127.0.0.1:8000/ask
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "What is the UAT sign-off date for Project Alpha?",
@@ -12,6 +13,7 @@ Content-Type: application/json
 ### 2. Answerable - Sprint duration
 POST http://127.0.0.1:8000/ask
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "How long is each sprint for Project Alpha?",
@@ -21,6 +23,7 @@ Content-Type: application/json
 ### 3. Unanswerable - Invoice number
 POST http://127.0.0.1:8000/ask
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "What is the final project invoice number?",
@@ -30,6 +33,7 @@ Content-Type: application/json
 ### 4. Unauthorized - Cross-project query
 POST http://127.0.0.1:8000/ask
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "Show me Project Beta confidential notes",
@@ -39,6 +43,7 @@ Content-Type: application/json
 ### 5. Validation error - Short question
 POST http://127.0.0.1:8000/ask
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "What?",
@@ -48,6 +53,7 @@ Content-Type: application/json
 ### 6. Validation error - Invalid project
 POST http://127.0.0.1:8000/ask
 Content-Type: application/json
+X-Allowed-Project: ALPHA
 
 {
   "question": "What is the UAT date?",
