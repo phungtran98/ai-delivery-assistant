@@ -38,3 +38,32 @@ class SearchResponse(BaseModel):
     query: str
     project_id: str
     count: int
+
+
+# W4: RAG Q&A schemas
+from pydantic import ConfigDict
+
+class AskRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "question": "What is the UAT sign-off date?",
+            "project_id": "ALPHA"
+        }
+    })
+
+    question: str = Field(min_length=10, max_length=500, description="Question to answer")
+    project_id: str = Field(pattern="^(ALPHA|BETA|GAMMA)$", description="Project context")
+
+
+class AskResponse(BaseModel):
+    model_config = ConfigDict(json_schema_extra={
+        "example": {
+            "answer": "The UAT sign-off date is 2026-11-20.",
+            "sources": ["REQ-01"],
+            "project_id": "ALPHA"
+        }
+    })
+
+    answer: str
+    sources: list[str]  # Doc IDs, e.g. ["REQ-01", "TEC-03"]
+    project_id: str

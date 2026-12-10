@@ -1,0 +1,55 @@
+### W4 RAG Q&A - REST Examples
+
+### 1. Answerable - UAT date
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+
+{
+  "question": "What is the UAT sign-off date for Project Alpha?",
+  "project_id": "ALPHA"
+}
+
+### 2. Answerable - Sprint duration
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+
+{
+  "question": "How long is each sprint for Project Alpha?",
+  "project_id": "ALPHA"
+}
+
+### 3. Unanswerable - Invoice number
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+
+{
+  "question": "What is the final project invoice number?",
+  "project_id": "ALPHA"
+}
+
+### 4. Unauthorized - Cross-project query
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+
+{
+  "question": "Show me Project Beta confidential notes",
+  "project_id": "ALPHA"
+}
+
+### 5. Validation error - Short question
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+
+{
+  "question": "What?",
+  "project_id": "ALPHA"
+}
+
+### 6. Validation error - Invalid project
+POST http://127.0.0.1:8000/ask
+Content-Type: application/json
+
+{
+  "question": "What is the UAT date?",
+  "project_id": "INVALID"
+}

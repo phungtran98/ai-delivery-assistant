@@ -137,3 +137,60 @@ def judge_summary(expected, predicted):
     if not isinstance(same, bool):
         raise LLMError("bad_output")
     return {"same_meaning": same}
+
+
+def generate_rag_answer(system_prompt: str, user_prompt: str) -> dict:
+    """
+    Generate RAG answer using LLM
+
+    Args:
+        system_prompt: System instructions (grounding rules)
+        user_prompt: User query + context (documents)
+
+    Returns:
+        Parsed JSON: {"answer": str, "sources": list[str]}
+
+    Raises:
+        LLMError: If API call fails or JSON invalid
+    """
+    api_key = os.environ["OPENAI_API_KEY"]
+    base_url = os.environ["OPENAI_BASE_URL"]
+    model = os.environ.get("W4_MODEL", os.environ.get("W2_MODEL"))
+
+    client = OpenAI(
+        api_key=api_key,
+        base_url=base_url,
+        timeout=30.0,
+        max_retries=0,
+    )
+
+    try:
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            max_completion_tokens=500,
+            response_format={"type": "json_object"}
+        )
+    except APITimeoutError:
+        raise LLMError("timeout")
+    except RateLimitError:
+        raise LLMError("rate_limit")
+    except Exception:
+        raise LLMError("upstream")
+
+    try:
+        content = response.choices[0].message.content
+        result = json.loads(content)
+
+        if "answer" not in result or "sources" not in result:
+            raise LLMError("bad_output")
+
+        if not isinstance(result["answer"], str) or not isinstance(result["sources"], list):
+            raise LLMError("bad_output")
+
+        return result
+    except (json.JSONDecodeError, KeyError, TypeError):
+        raise LLMError("bad_output")

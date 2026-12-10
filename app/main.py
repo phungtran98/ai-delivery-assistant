@@ -9,7 +9,9 @@ from app.scoring import check
 from app.services.llm import analyze, judge_summary, LLMError
 
 from app.rag.retriever import search_similar
-from app.schemas import SearchRequest, SearchResponse, SearchResult
+from app.schemas import SearchRequest, SearchResponse, SearchResult, AskRequest, AskResponse
+from app.rag.prompts import RAG_SYSTEM_PROMPT, build_rag_prompt
+from app.services.llm import generate_rag_answer
 
 app = FastAPI(title="Delivery Assistant W2")
 
@@ -108,3 +110,53 @@ def search_documents(req: SearchRequest):
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
+@app.post("/ask", response_model=AskResponse)
+def ask_question(req: AskRequest):
+    """
+    Answer question using RAG (Retrieval-Augmented Generation)
+
+    Flow:
+    1. Retrieve top-5 chunks (W3 retriever)
+    2. Build prompt with chunks
+    3. Call LLM
+    4. Parse response
+    5. Return answer + sources
+
+    Three response types:
+    - Answerable: answer with facts + sources
+    - Unanswerable: "I don't have..." + sources=[]
+    - Unauthorized: "I cannot..." + sources=[]
+    """
+    try:
+        chunks = search_similar(
+            query=req.question,
+            project_id=req.project_id,
+            top_k=5
+        )
+
+        if not chunks:
+            return AskResponse(
+                answer="I don't have that information in the available documents.",
+                sources=[],
+                project_id=req.project_id
+            )
+
+        user_prompt = build_rag_prompt(req.question, chunks, req.project_id)
+
+        result = generate_rag_answer(
+            system_prompt=RAG_SYSTEM_PROMPT,
+            user_prompt=user_prompt
+        )
+
+        return AskResponse(
+            answer=result["answer"],
+            sources=result["sources"],
+            project_id=req.project_id
+        )
+
+    except LLMError as e:
+        raise HTTPException(status_code=STATUS[e.kind], detail=f"LLM service error: {e.kind}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
