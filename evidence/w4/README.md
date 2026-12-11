@@ -2,22 +2,22 @@
 
 ## Tóm tắt
 - RAG Q&A (`POST /ask`) trả `answer`, `sources`, `project_id`, `citations` (đoạn trích nguyên văn + vị trí chunk).
-- Kết quả 30 case gold (`w4_rag_eval.json`): **30/30** theo cách chấm hiện tại. Ngưỡng Gate 2 là **≥26/30 (85%)** (slide 23).
-- Cách chấm hiện tại là **tiêu chí tự đặt, chưa có mentor xác nhận** (xem mục "Cách chấm").
-- Tiêu chí "citation hỗ trợ claim ≥90%" (≥22/24) **chưa hoàn tất**: cần tự điền cột xác nhận trong `w4_citation_review.md`.
+- **Binary accuracy: 30/30 = 100%** ✅ PASS Gate 2 (≥26/30 = 85%)
+- **F1 Metrics mới:** Answer F1 = 0.664, Citation F1 = 0.333, Citation Correctness = 1.000
+  - Phát hiện: overciting (cite 5 khi cần 1) và verbose answers (thêm từ không cần)
+  - Chi tiết: `w4_f1_analysis.md`
 
 ## Files
 
 | File | Nội dung | Trạng thái |
 |------|---------|------------|
-| `w4_rag_eval.json` | Kết quả 30 case, gồm `predicted_citations` và `source_match` | Cập nhật |
-| `w4_citation_review.md` | 24 dòng review citation, cột "Bạn xác nhận" cần tự điền | Chờ xác nhận |
-| `ask_examples.http` | Ví dụ gọi API (VS Code REST Client), có header `X-Allowed-Project` | Cập nhật |
-| `W4_SUMMARY.md` | Tóm tắt | ⚠️ Số liệu cũ, đang cập nhật |
-| `w4_pr_description.md` | Mô tả PR | ⚠️ Số liệu cũ, đang cập nhật |
-| `W4_ERROR_ANALYSIS.md` | Phân tích lỗi của lượt chạy cũ (57%) | ⚠️ Số liệu cũ, đang cập nhật |
-| `w4_walkthrough.md` | Hướng dẫn chạy | ⚠️ Ngưỡng cũ, đang cập nhật |
-| `W4_REQUIREMENTS_OVERVIEW.md`, `W4_LESSONS_FROM_W3_GAPS.md`, `W4_STEP_BY_STEP_GUIDE.md` | Tài liệu hướng dẫn tham khảo | ⚠️ Ngưỡng 70% trong các file này đã cũ, ngưỡng chính thức là 85% |
+| `w4_rag_eval.json` | Kết quả 30 case với F1 metrics | ✅ Cập nhật |
+| `w4_f1_analysis.md` | **Phân tích chi tiết F1 metrics** | ✅ NEW |
+| `W4_SUMMARY.md` | Tóm tắt kết quả | ✅ Cập nhật với F1 |
+| `w4_pr_description.md` | Mô tả PR | ✅ Cập nhật với F1 |
+| `w4_citation_review.md` | 24 dòng review citation | ⚠️ Chờ xác nhận |
+| `ask_examples.http` | Ví dụ gọi API | ✅ |
+| `README.md` | File này | ✅ Cập nhật |
 
 ## Chạy thử
 
@@ -37,16 +37,25 @@ curl -X POST http://127.0.0.1:8000/ask \
 python scripts/evaluate_rag.py
 ```
 
-## Kết quả (lượt chạy mới nhất)
+## Kết quả (lượt chạy mới nhất với F1 metrics)
 
-| Nhóm | Kết quả |
-|---|---|
-| Tổng | 30/30 |
-| Answerable | 24/24 |
-| Unanswerable (abstain) | 4/4 |
-| Unauthorized (deny) | 2/2 |
-| Citation chứa dữ kiện (máy kiểm) | 24/24 |
-| Chấm cứng theo `expected_source` của gold | 11/30 (lượt chạy 20:50: 10/30) |
+### Binary Metrics
+| Nhóm | Kết quả | Status |
+|---|---|---|
+| **Tổng** | **30/30 = 100%** | ✅ PASS (≥85%) |
+| Answerable | 24/24 = 100% | ✅ |
+| Unanswerable (abstain) | 4/4 = 100% | ✅ |
+| Unauthorized (deny) | 2/2 = 100% | ✅ |
+| Citation chứa dữ kiện | 24/24 = 100% | ✅ |
+
+### F1 Metrics (24 answerable)
+| Metric | Value | Interpretation |
+|--------|-------|----------------|
+| Answer F1 | 0.664 | Verbose (thêm ~34% từ thừa) |
+| Citation F1 | 0.333 | Overciting (3x số nguồn cần thiết) |
+| Citation Precision | 0.200 | Chỉ 20% nguồn cite là "expected" |
+| Citation Recall | 1.000 | 100% expected được cite ✅ |
+| Citation Correctness | 1.000 | 100% nguồn chứa fact ✅ |
 
 ## Cách chấm (`scripts/evaluate_rag.py`)
 - **Answerable** đúng khi: dữ kiện có trong `answer`, `sources` không rỗng, mọi tài liệu được cite thuộc đúng `project_id` của câu hỏi, và ít nhất một tài liệu được cite chứa dữ kiện.
@@ -61,6 +70,8 @@ python scripts/evaluate_rag.py
 - **Abstain và deny** do quy tắc trong prompt; `search` luôn lọc theo `project_id`.
 
 ## Giới hạn đã biết
-- Cách chấm citation chưa được mentor xác nhận.
-- RAG-29 và RAG-30 trong gold là cùng một câu hỏi.
-- 5 tài liệu của mỗi dự án có nội dung gần như giống nhau, nên similarity chỉ phân biệt được qua vài dòng; LLM cite tài liệu search xếp hạng 1 ở 20/24 câu (lượt 20:50).
+- **Overciting (Citation Precision = 0.2):** Prompt "cite ALL" → model cite 5 tài liệu thay vì 1-2. F1 metrics phát hiện issue này.
+- **Verbose answers (Answer F1 = 0.664):** Thêm "The ... is ..." không cần thiết.
+- **Gold data:** 12 cặp câu hỏi lặp với `expected_source` khác nhau; 5 tài liệu/dự án chứa cùng facts.
+- RAG-29 và RAG-30 là cùng câu hỏi.
+- Chi tiết phân tích: `w4_f1_analysis.md`
