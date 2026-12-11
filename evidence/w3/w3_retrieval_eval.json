@@ -1,0 +1,414 @@
+{
+  "total": 20,
+  "hits": 20,
+  "misses": 0,
+  "errors": 0,
+  "recall_at_5": 1.0,
+  "top1_hits": 4,
+  "top1_accuracy": 0.2,
+  "mrr": 0.4741666666666666,
+  "threshold": 16,
+  "pass": true,
+  "results": [
+    {
+      "query_id": "RET-01",
+      "question": "What is the UAT sign-off date for Project Alpha?",
+      "project_id": "ALPHA",
+      "relevant_docs": [
+        "REQ-01"
+      ],
+      "retrieved_docs": [
+        "REQ-04",
+        "REQ-01",
+        "TEC-02",
+        "PM-03",
+        "TEC-05"
+      ],
+      "top_doc": "REQ-04",
+      "top_similarity": 0.7490517326282156,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
+      "hit": true
+    },
+    {
+      "query_id": "RET-02",
+      "question": "When is the planned release for Project Beta?",
+      "project_id": "BETA",
+      "relevant_docs": [
+        "REQ-02"
+      ],
+      "retrieved_docs": [
+        "REQ-02",
+        "PM-01",
+        "PM-04",
+        "TEC-03",
+        "REQ-05"
+      ],
+      "top_doc": "REQ-02",
+      "top_similarity": 0.6447309051768167,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
+      "hit": true
+    },
+    {
+      "query_id": "RET-03",
+      "question": "What is the main delivery risk for Project Gamma?",
+      "project_id": "GAMMA",
+      "relevant_docs": [
+        "REQ-03"
+      ],
+      "retrieved_docs": [
+        "PM-02",
+        "TEC-04",
+        "TEC-01",
+        "REQ-03",
+        "PM-05"
+      ],
+      "top_doc": "PM-02",
+      "top_similarity": 0.6710558226305262,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
+      "hit": true
+    },
+    {
+      "query_id": "RET-04",
+      "question": "Who owns delivery documentation for Project Alpha?",
+      "project_id": "ALPHA",
+      "relevant_docs": [
+        "REQ-04"
+      ],
+      "retrieved_docs": [
+        "TEC-02",
+        "REQ-04",
+        "REQ-01",
+        "PM-03",
+        "TEC-05"
+      ],
+      "top_doc": "TEC-02",
+      "top_similarity": 0.5468961066621426,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
+      "hit": true
+    },
+    {
+      "query_id": "RET-05",
+      "question": "What is the UAT sign-off date for Project Beta?",
+      "project_id": "BETA",
+      "relevant_docs": [
+        "REQ-05"
+      ],
+      "retrieved_docs": [
+        "REQ-02",
+        "PM-01",
+        "REQ-05",
+        "PM-04",
+        "TEC-03"
+      ],
+      "top_doc": "REQ-02",
+      "top_similarity": 0.6655972988313966,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
+      "hit": true
+    },
+    {
+      "query_id": "RET-06",
+      "question": "When is the planned release for Project Gamma?",
+      "project_id": "GAMMA",
+      "relevant_docs": [
+        "TEC-01"
+      ],
+      "retrieved_docs": [
+        "TEC-04",
+        "TEC-01",
+        "REQ-03",
+        "PM-02",
+        "PM-05"
+      ],
+      "top_doc": "TEC-04",
+      "top_similarity": 0.6244686305495757,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
+      "hit": true
+    },
+    {
+      "query_id": "RET-07",
+      "question": "What is the main delivery risk for Project Alpha?",
+      "project_id": "ALPHA",
+      "relevant_docs": [
+        "TEC-02"
+      ],
+      "retrieved_docs": [
+        "TEC-02",
+        "TEC-05",
+        "REQ-01",
+        "PM-03",
+        "REQ-04"
+      ],
+      "top_doc": "TEC-02",
+      "top_similarity": 0.5826228374842702,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
+      "hit": true
+    },
+    {
+      "query_id": "RET-08",
+      "question": "Who owns delivery documentation for Project Beta?",
+      "project_id": "BETA",
+      "relevant_docs": [
+        "TEC-03"
+      ],
+      "retrieved_docs": [
+        "PM-01",
+        "TEC-03",
+        "PM-04",
+        "REQ-05",
+        "REQ-02"
+      ],
+      "top_doc": "PM-01",
+      "top_similarity": 0.6155622105216241,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
+      "hit": true
+    },
+    {
+      "query_id": "RET-09",
+      "question": "What is the UAT sign-off date for Project Gamma?",
+      "project_id": "GAMMA",
+      "relevant_docs": [
+        "TEC-04"
+      ],
+      "retrieved_docs": [
+        "PM-05",
+        "TEC-04",
+        "TEC-01",
+        "PM-02",
+        "REQ-03"
+      ],
+      "top_doc": "PM-05",
+      "top_similarity": 0.6915840052151512,
+      "rank": 2,
+      "reciprocal_rank": 0.5,
+      "hit": true
+    },
+    {
+      "query_id": "RET-10",
+      "question": "When is the planned release for Project Alpha?",
+      "project_id": "ALPHA",
+      "relevant_docs": [
+        "TEC-05"
+      ],
+      "retrieved_docs": [
+        "TEC-02",
+        "PM-03",
+        "REQ-01",
+        "TEC-05",
+        "REQ-04"
+      ],
+      "top_doc": "TEC-02",
+      "top_similarity": 0.5660643119391826,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
+      "hit": true
+    },
+    {
+      "query_id": "RET-11",
+      "question": "What is the main delivery risk for Project Beta?",
+      "project_id": "BETA",
+      "relevant_docs": [
+        "PM-01"
+      ],
+      "retrieved_docs": [
+        "PM-01",
+        "TEC-03",
+        "REQ-02",
+        "PM-04",
+        "REQ-05"
+      ],
+      "top_doc": "PM-01",
+      "top_similarity": 0.6755009433958243,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
+      "hit": true
+    },
+    {
+      "query_id": "RET-12",
+      "question": "Who owns delivery documentation for Project Gamma?",
+      "project_id": "GAMMA",
+      "relevant_docs": [
+        "PM-02"
+      ],
+      "retrieved_docs": [
+        "PM-05",
+        "TEC-01",
+        "TEC-04",
+        "PM-02",
+        "REQ-03"
+      ],
+      "top_doc": "PM-05",
+      "top_similarity": 0.6096358934981507,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
+      "hit": true
+    },
+    {
+      "query_id": "RET-13",
+      "question": "What is the UAT sign-off date for Project Alpha?",
+      "project_id": "ALPHA",
+      "relevant_docs": [
+        "PM-03"
+      ],
+      "retrieved_docs": [
+        "REQ-04",
+        "REQ-01",
+        "TEC-02",
+        "PM-03",
+        "TEC-05"
+      ],
+      "top_doc": "REQ-04",
+      "top_similarity": 0.7490341502495679,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
+      "hit": true
+    },
+    {
+      "query_id": "RET-14",
+      "question": "When is the planned release for Project Beta?",
+      "project_id": "BETA",
+      "relevant_docs": [
+        "PM-04"
+      ],
+      "retrieved_docs": [
+        "REQ-02",
+        "PM-01",
+        "PM-04",
+        "TEC-03",
+        "REQ-05"
+      ],
+      "top_doc": "REQ-02",
+      "top_similarity": 0.6447309051768167,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
+      "hit": true
+    },
+    {
+      "query_id": "RET-15",
+      "question": "What is the main delivery risk for Project Gamma?",
+      "project_id": "GAMMA",
+      "relevant_docs": [
+        "PM-05"
+      ],
+      "retrieved_docs": [
+        "PM-02",
+        "TEC-04",
+        "TEC-01",
+        "REQ-03",
+        "PM-05"
+      ],
+      "top_doc": "PM-02",
+      "top_similarity": 0.6709785029780754,
+      "rank": 5,
+      "reciprocal_rank": 0.2,
+      "hit": true
+    },
+    {
+      "query_id": "RET-16",
+      "question": "Who owns delivery documentation for Project Alpha?",
+      "project_id": "ALPHA",
+      "relevant_docs": [
+        "REQ-01"
+      ],
+      "retrieved_docs": [
+        "TEC-02",
+        "REQ-04",
+        "REQ-01",
+        "PM-03",
+        "TEC-05"
+      ],
+      "top_doc": "TEC-02",
+      "top_similarity": 0.5468961066621426,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
+      "hit": true
+    },
+    {
+      "query_id": "RET-17",
+      "question": "What is the UAT sign-off date for Project Beta?",
+      "project_id": "BETA",
+      "relevant_docs": [
+        "REQ-02"
+      ],
+      "retrieved_docs": [
+        "REQ-02",
+        "PM-01",
+        "REQ-05",
+        "PM-04",
+        "TEC-03"
+      ],
+      "top_doc": "REQ-02",
+      "top_similarity": 0.6655806917776302,
+      "rank": 1,
+      "reciprocal_rank": 1.0,
+      "hit": true
+    },
+    {
+      "query_id": "RET-18",
+      "question": "When is the planned release for Project Gamma?",
+      "project_id": "GAMMA",
+      "relevant_docs": [
+        "REQ-03"
+      ],
+      "retrieved_docs": [
+        "TEC-04",
+        "TEC-01",
+        "REQ-03",
+        "PM-02",
+        "PM-05"
+      ],
+      "top_doc": "TEC-04",
+      "top_similarity": 0.6244615969990436,
+      "rank": 3,
+      "reciprocal_rank": 0.3333333333333333,
+      "hit": true
+    },
+    {
+      "query_id": "RET-19",
+      "question": "What is the main delivery risk for Project Alpha?",
+      "project_id": "ALPHA",
+      "relevant_docs": [
+        "REQ-04"
+      ],
+      "retrieved_docs": [
+        "TEC-02",
+        "TEC-05",
+        "REQ-01",
+        "PM-03",
+        "REQ-04"
+      ],
+      "top_doc": "TEC-02",
+      "top_similarity": 0.5826050727834099,
+      "rank": 5,
+      "reciprocal_rank": 0.2,
+      "hit": true
+    },
+    {
+      "query_id": "RET-20",
+      "question": "Who owns delivery documentation for Project Beta?",
+      "project_id": "BETA",
+      "relevant_docs": [
+        "REQ-05"
+      ],
+      "retrieved_docs": [
+        "PM-01",
+        "TEC-03",
+        "PM-04",
+        "REQ-05",
+        "REQ-02"
+      ],
+      "top_doc": "PM-01",
+      "top_similarity": 0.6155622105216241,
+      "rank": 4,
+      "reciprocal_rank": 0.25,
+      "hit": true
+    }
+  ]
+}

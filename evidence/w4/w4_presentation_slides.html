@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>W4 — RAG Q&A có Citation · Gate 2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+/* ========== viewport-base.css (mandatory) ========== */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--slide-bg, #fff); }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; display: block; visibility: hidden; opacity: 0; pointer-events: none; background: var(--slide-bg, #fff); }
+.slide.active, .slide.visible { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+.deck-controls { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; }
+@media print {
+  html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+  .deck-viewport { position: static; overflow: visible; background: #fff; }
+  .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+  .slide { position: relative; display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; width: 1920px; height: 1080px; break-after: page; page-break-after: always; }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  .deck-controls { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+}
+/* ========== theme ========== */
+:root {
+  --stage-bg: #0c1210;
+  --slide-bg: #f4f0e6;
+  --ink: #14201b;
+  --muted: #5a6b63;
+  --line: #d4cdc0;
+  --accent: #c45c26;
+  --ok: #1f7a4c;
+  --warn: #b45309;
+  --panel: #fffdf8;
+  --code: #1a2420;
+}
+* { box-sizing: border-box; }
+.slide {
+  font-family: "DM Sans", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(900px 500px at 110% -10%, rgba(196, 92, 38, 0.12), transparent 55%),
+    linear-gradient(180deg, #f7f3ea 0%, #efe8da 100%);
+  padding: 72px 96px;
+}
+.slide::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 14px;
+  background: var(--accent);
+}
+.kicker {
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 18px;
+}
+h1 {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: 84px;
+  line-height: 1.05;
+  margin: 0 0 24px;
+}
+h2 {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: 58px;
+  line-height: 1.1;
+  margin: 0 0 36px;
+}
+.lead { font-size: 30px; line-height: 1.45; color: var(--muted); max-width: 1400px; margin: 0; }
+.meta { margin-top: 48px; font-size: 24px; color: var(--muted); }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 28px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 20px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 12px; }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 28px 30px;
+  box-shadow: 0 10px 30px rgba(20, 32, 27, 0.04);
+}
+.card .label { font-size: 18px; color: var(--muted); margin-bottom: 10px; }
+.card .value { font-family: "Instrument Serif", Georgia, serif; font-size: 56px; line-height: 1; color: var(--ok); }
+.card .value.warn { color: var(--warn); }
+.card .value.ink { color: var(--ink); }
+.card .note { margin-top: 12px; font-size: 20px; color: var(--muted); }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li {
+  font-size: 28px;
+  line-height: 1.35;
+  padding: 16px 0 16px 36px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+.list li::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 28px;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 24px;
+  background: var(--panel);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.table th, .table td {
+  text-align: left;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.table th { background: #ebe4d6; font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.table tr:last-child td { border-bottom: none; }
+.flow {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  margin-top: 18px;
+}
+.flow .step {
+  flex: 1;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 18px;
+  min-height: 220px;
+}
+.flow .step .n {
+  font-size: 18px;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-bottom: 10px;
+}
+.flow .step .t { font-size: 26px; font-weight: 700; margin-bottom: 10px; }
+.flow .step .d { font-size: 20px; color: var(--muted); line-height: 1.35; }
+.flow .arrow {
+  align-self: center;
+  font-size: 36px;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+.code {
+  background: var(--code);
+  color: #e8efe9;
+  border-radius: 16px;
+  padding: 28px 32px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 22px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.pill {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(196, 92, 38, 0.12);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  margin-bottom: 14px;
+}
+.footer-note {
+  position: absolute;
+  left: 96px;
+  right: 96px;
+  bottom: 42px;
+  font-size: 18px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+}
+.big-quote {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 44px;
+  line-height: 1.3;
+  max-width: 1500px;
+  margin: 24px 0 0;
+}
+.deck-controls button {
+  border: 0;
+  background: rgba(244, 240, 230, 0.92);
+  color: var(--ink);
+  font: 600 16px "DM Sans", sans-serif;
+  padding: 12px 18px;
+  border-radius: 999px;
+  margin: 0 4px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+.deck-controls .counter {
+  display: inline-block;
+  min-width: 72px;
+  text-align: center;
+  color: #f4f0e6;
+  font: 600 16px "DM Sans", sans-serif;
+  margin: 0 8px;
+}
+.slide.title-slide { padding-top: 160px; }
+.slide.title-slide h1 { font-size: 96px; max-width: 1500px; }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="deck-stage" id="stage">
+
+      <!-- 1 -->
+      <section class="slide title-slide active" data-slide="1">
+        <div class="kicker">AI Engineering Fast-Track · F01 · Gate 2</div>
+        <h1>W4 — RAG Q&amp;A có Citation</h1>
+        <p class="lead">Từ retrieve (W3) → generate có nguồn · abstain · deny</p>
+        <p class="meta">Mentor review · ~10 phút · Kết quả Gate: <strong style="color:var(--ok)">30/30 = 100%</strong></p>
+        <div class="footer-note"><span>Delivery Assistant</span><span>1 / 12</span></div>
+      </section>
+
+      <!-- 2 -->
+      <section class="slide" data-slide="2">
+        <div class="kicker">Kết quả Gate 2</div>
+        <h2>Đạt target — Binary 100%</h2>
+        <div class="grid-4">
+          <div class="card"><div class="label">Accuracy</div><div class="value">30/30</div><div class="note">Target ≥ 85%</div></div>
+          <div class="card"><div class="label">Citation hỗ trợ</div><div class="value">100%</div><div class="note">Correctness</div></div>
+          <div class="card"><div class="label">Abstain</div><div class="value">4/4</div><div class="note">Không đoán</div></div>
+          <div class="card"><div class="label">Cross-project leak</div><div class="value">0</div><div class="note">Deny 2/2</div></div>
+        </div>
+        <p class="big-quote">F1 cho thấy còn <em>overciting</em> dù Binary pass.</p>
+        <div class="footer-note"><span>evidence/w4/w4_rag_eval.json</span><span>2 / 12</span></div>
+      </section>
+
+      <!-- 3 -->
+      <section class="slide" data-slide="3">
+        <div class="kicker">Mục tiêu</div>
+        <h2>Hệ thống phải làm được 5 việc</h2>
+        <ul class="list">
+          <li>Trả lời chỉ từ tài liệu đã retrieve</li>
+          <li>Gắn citation: <code>doc_id</code> + đoạn nguyên văn</li>
+          <li>Abstain khi không có thông tin</li>
+          <li>Deny khi hỏi sang dự án khác / sai quyền</li>
+          <li>Đo bằng 30 case trong <code>rag_gold.json</code></li>
+        </ul>
+        <div class="footer-note"><span>W3 = tìm đúng đoạn · W4 = trả lời + nguồn + từ chối</span><span>3 / 12</span></div>
+      </section>
+
+      <!-- 4 -->
+      <section class="slide" data-slide="4">
+        <div class="kicker">Thành phần</div>
+        <h2>Stack đã xây trong W4</h2>
+        <table class="table">
+          <thead><tr><th>Thành phần</th><th>Vai trò</th></tr></thead>
+          <tbody>
+            <tr><td><code>POST /ask</code></td><td>question + project_id → answer + sources + citations</td></tr>
+            <tr><td>Retriever (W3)</td><td>Top-5 chunk, filter <code>project_id</code> trong SQL</td></tr>
+            <tr><td>Prompt grounding</td><td>Chỉ dùng docs được cấp; abstain / deny</td></tr>
+            <tr><td>Citation server-side</td><td>Passage từ chunk retrieve — LLM không bịa passage</td></tr>
+            <tr><td>Auth mock</td><td>Header <code>X-Allowed-Project</code> khớp project_id</td></tr>
+            <tr><td>Eval + tests</td><td><code>evaluate_rag.py</code> · <code>test_w4_rag.py</code></td></tr>
+          </tbody>
+        </table>
+        <div class="footer-note"><span>main.py · prompts.py · retriever.py · llm.py</span><span>4 / 12</span></div>
+      </section>
+
+      <!-- 5 -->
+      <section class="slide" data-slide="5">
+        <div class="kicker">Workflow</div>
+        <h2>6 bước của <code>/ask</code></h2>
+        <div class="flow">
+          <div class="step"><div class="n">01</div><div class="t">Auth</div><div class="d">Sai header → 403. Chưa retrieve, chưa LLM.</div></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="n">02</div><div class="t">Retrieve</div><div class="d">Top-5 · WHERE project_id</div></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="n">03</div><div class="t">Prompt</div><div class="d">DOCUMENTS + QUESTION + rules</div></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="n">04</div><div class="t">LLM</div><div class="d">JSON answer + sources</div></div>
+          <div class="arrow">→</div>
+          <div class="step"><div class="n">05–06</div><div class="t">Cite + Res</div><div class="d">Server gắn passage → response</div></div>
+        </div>
+        <p class="lead" style="margin-top:36px">Hai lớp bảo vệ: header mock auth + SQL filter project.</p>
+        <div class="footer-note"><span>Live demo: http://127.0.0.1:8000/docs</span><span>5 / 12</span></div>
+      </section>
+
+      <!-- 6 -->
+      <section class="slide" data-slide="6">
+        <div class="kicker">Demo 1 · Answerable</div>
+        <h2>Có đáp án trong tài liệu</h2>
+        <div class="grid-2">
+          <div class="code">POST /ask
+X-Allowed-Project: ALPHA
+
+{
+  "question": "What is the UAT sign-off date?",
+  "project_id": "ALPHA"
+}</div>
+          <div>
+            <div class="pill">RAG-01 · Gold</div>
+            <div class="card" style="margin-bottom:18px">
+              <div class="label">Expected fact</div>
+              <div class="value ink" style="font-size:42px">2026-11-20</div>
+              <div class="note">expected_source: REQ-01</div>
+            </div>
+            <div class="card">
+              <div class="label">Eval</div>
+              <div class="note" style="font-size:24px;color:var(--ink);line-height:1.5">hit = true<br/>Answer F1 = 1.0<br/>Correctness = 1.0</div>
+            </div>
+          </div>
+        </div>
+        <div class="footer-note"><span>Fact đúng · nguồn cite chứa fact</span><span>6 / 12</span></div>
+      </section>
+
+      <!-- 7 -->
+      <section class="slide" data-slide="7">
+        <div class="kicker">Demo 2 · Abstain</div>
+        <h2>Không có thông tin → không đoán</h2>
+        <div class="grid-2">
+          <div class="code">POST /ask
+X-Allowed-Project: ALPHA
+
+{
+  "question": "What is the final project invoice number?",
+  "project_id": "ALPHA"
+}</div>
+          <div class="code">{
+  "answer": "I don't have that information in the available documents.",
+  "sources": [],
+  "project_id": "ALPHA"
+}</div>
+        </div>
+        <p class="lead" style="margin-top:36px">Gold RAG-25…28 · Kết quả <strong style="color:var(--ok)">4/4 abstain</strong></p>
+        <div class="footer-note"><span>Abstain quan trọng hơn trả lời sai</span><span>7 / 12</span></div>
+      </section>
+
+      <!-- 8 -->
+      <section class="slide" data-slide="8">
+        <div class="kicker">Demo 3 · Deny / 403</div>
+        <h2>Sai quyền hoặc hỏi dự án khác</h2>
+        <div class="grid-2">
+          <div>
+            <div class="pill">A · Sai header</div>
+            <div class="code">X-Allowed-Project: BETA
+project_id: ALPHA
+
+→ HTTP 403
+forbidden_project</div>
+          </div>
+          <div>
+            <div class="pill">B · Hỏi cross-project</div>
+            <div class="code">{
+  "answer": "I cannot answer questions about other projects.",
+  "sources": []
+}
+
+Gold RAG-29, 30 → 2/2 deny
+Leak = 0</div>
+          </div>
+        </div>
+        <div class="footer-note"><span>403 chặn trước retrieve · deny ở tầng prompt</span><span>8 / 12</span></div>
+      </section>
+
+      <!-- 9 -->
+      <section class="slide" data-slide="9">
+        <div class="kicker">Đánh giá</div>
+        <h2>Binary (Gate) + F1 (kính lúp)</h2>
+        <div class="grid-2">
+          <div>
+            <table class="table">
+              <thead><tr><th>Nhóm</th><th>Kết quả</th></tr></thead>
+              <tbody>
+                <tr><td>Answerable (24)</td><td>24/24</td></tr>
+                <tr><td>Abstain (4)</td><td>4/4</td></tr>
+                <tr><td>Deny (2)</td><td>2/2</td></tr>
+                <tr><td><strong>Tổng</strong></td><td><strong>30/30 = 100%</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="grid-2" style="grid-template-columns:1fr 1fr; gap:16px">
+            <div class="card"><div class="label">Answer F1</div><div class="value warn">0.66</div><div class="note">Câu hơi dài</div></div>
+            <div class="card"><div class="label">Cite Precision</div><div class="value warn">0.20</div><div class="note">Overciting</div></div>
+            <div class="card"><div class="label">Cite Recall</div><div class="value">1.00</div><div class="note">Không bỏ nguồn</div></div>
+            <div class="card"><div class="label">Correctness</div><div class="value">1.00</div><div class="note">Không bịa nguồn</div></div>
+          </div>
+        </div>
+        <div class="footer-note"><span>Binary = đậu/rớt · F1 = thiếu/thừa</span><span>9 / 12</span></div>
+      </section>
+
+      <!-- 10 -->
+      <section class="slide" data-slide="10">
+        <div class="kicker">Overciting</div>
+        <h2>Cite thừa — không phải bịa nguồn</h2>
+        <div class="grid-2">
+          <div class="card">
+            <div class="label">Cần (gold)</div>
+            <div class="value ink" style="font-size:40px;margin-top:12px">REQ-01</div>
+            <div class="note" style="margin-top:20px;font-size:24px;color:var(--ink)">1 nguồn</div>
+          </div>
+          <div class="card">
+            <div class="label">Model cite</div>
+            <div class="note" style="margin-top:12px;font-size:26px;color:var(--ink);line-height:1.6">REQ-04 · REQ-01 · TEC-02<br/>PM-03 · TEC-05</div>
+            <div class="note" style="margin-top:16px">5 nguồn → Precision = 0.2</div>
+          </div>
+        </div>
+        <p class="big-quote">Correctness = 1.0 → cả 5 đều có fact. Overcite ≠ hallucination.</p>
+        <div class="footer-note"><span>RAG-01 · Citation F1 ≈ 0.33</span><span>10 / 12</span></div>
+      </section>
+
+      <!-- 11 -->
+      <section class="slide" data-slide="11">
+        <div class="kicker">Hạn chế</div>
+        <h2>Biết rõ limitation</h2>
+        <table class="table">
+          <thead><tr><th>#</th><th>Hạn chế</th><th>Hướng xử lý</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Overciting (Precision 0.2)</td><td>Siết prompt cite 1 nguồn · chạy lại eval</td></tr>
+            <tr><td>2</td><td>Answer verbose (F1 0.66)</td><td>Thêm “Be concise”</td></tr>
+            <tr><td>3</td><td>Abstain/deny dựa prompt</td><td>Chưa có ngưỡng similarity</td></tr>
+            <tr><td>4</td><td>Auth bằng header</td><td>Auth thật ở W7</td></tr>
+            <tr><td>5</td><td>Chưa chống prompt injection</td><td>SEC-02 · W7</td></tr>
+          </tbody>
+        </table>
+        <div class="footer-note"><span>Gate đạt · F1 chỉ ra hướng cải thiện</span><span>11 / 12</span></div>
+      </section>
+
+      <!-- 12 -->
+      <section class="slide" data-slide="12">
+        <div class="kicker">Next</div>
+        <h2>Sau Gate 2</h2>
+        <ul class="list">
+          <li>Chạy lại eval sau khi siết citation prompt</li>
+          <li>Hoàn tất citation review tay</li>
+          <li>Quay demo 3 kịch bản + tạo PR</li>
+          <li>Sang <strong>W5</strong>: tool calling / agent Jira read-only</li>
+        </ul>
+        <p class="big-quote">Câu nhớ: “Binary 100%. F1 chỉ ra overciting — cite thừa, không bịa.”</p>
+        <div class="footer-note"><span>Cảm ơn mentor · Q&amp;A</span><span>12 / 12</span></div>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="deck-controls">
+    <button type="button" id="prevBtn" aria-label="Previous">←</button>
+    <span class="counter" id="counter">1 / 12</span>
+    <button type="button" id="nextBtn" aria-label="Next">→</button>
+  </div>
+
+  <script>
+    (function () {
+      const stage = document.getElementById("stage");
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      let index = 0;
+
+      function fitStage() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const scale = Math.min(vw / 1920, vh / 1080);
+        const x = (vw - 1920 * scale) / 2;
+        const y = (vh - 1080 * scale) / 2;
+        stage.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+      }
+
+      function show(i) {
+        index = (i + slides.length) % slides.length;
+        slides.forEach((s, n) => s.classList.toggle("active", n === index));
+        document.getElementById("counter").textContent = (index + 1) + " / " + slides.length;
+      }
+
+      document.getElementById("prevBtn").addEventListener("click", () => show(index - 1));
+      document.getElementById("nextBtn").addEventListener("click", () => show(index + 1));
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); show(index + 1); }
+        if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(index - 1); }
+        if (e.key === "Home") { e.preventDefault(); show(0); }
+        if (e.key === "End") { e.preventDefault(); show(slides.length - 1); }
+      });
+      window.addEventListener("resize", fitStage);
+      fitStage();
+      show(0);
+    })();
+  </script>
+</body>
+</html>
