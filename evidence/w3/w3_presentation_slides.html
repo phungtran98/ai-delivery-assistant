@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>W3 RAG Demo - Presentation Slides</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+        .slide-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        .slide {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: none;
+            padding: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .slide.active {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .slide h1 {
+            font-size: 4em;
+            margin-bottom: 30px;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .slide h2 {
+            font-size: 3em;
+            margin-bottom: 40px;
+            text-align: center;
+        }
+        .slide h3 {
+            font-size: 2em;
+            margin-bottom: 20px;
+            color: #ffd700;
+        }
+        .slide p, .slide li {
+            font-size: 1.5em;
+            line-height: 1.8;
+            margin-bottom: 15px;
+        }
+        .slide ul {
+            list-style: none;
+            max-width: 1200px;
+        }
+        .slide li::before {
+            content: "✓ ";
+            color: #4ade80;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            margin-top: 40px;
+            max-width: 1400px;
+        }
+        .metric-box {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+        .metric-value {
+            font-size: 5em;
+            font-weight: bold;
+            color: #4ade80;
+            margin: 20px 0;
+        }
+        .metric-label {
+            font-size: 1.3em;
+            opacity: 0.9;
+        }
+        .diagram {
+            margin: 40px 0;
+            padding: 40px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            max-width: 1400px;
+        }
+        .flow-step {
+            display: flex;
+            align-items: center;
+            margin: 20px 0;
+            font-size: 1.3em;
+        }
+        .flow-box {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(10px);
+            padding: 25px 40px;
+            border-radius: 15px;
+            border: 2px solid rgba(255,255,255,0.3);
+            min-width: 300px;
+            text-align: center;
+            font-weight: 600;
+        }
+        .flow-arrow {
+            font-size: 3em;
+            margin: 0 20px;
+            color: #ffd700;
+        }
+        .architecture-grid {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr auto 1fr;
+            gap: 20px;
+            align-items: center;
+            margin: 40px 0;
+        }
+        .arch-box {
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            border: 3px solid rgba(255,255,255,0.3);
+            min-height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .arch-box.highlight {
+            border-color: #ffd700;
+            background: rgba(255,215,0,0.2);
+        }
+        .arch-box-title {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .arch-box-desc {
+            font-size: 1em;
+            opacity: 0.8;
+        }
+        .security-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            margin: 40px 0;
+        }
+        .security-box {
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid #4ade80;
+        }
+        .security-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+        .code-block {
+            background: rgba(0,0,0,0.5);
+            padding: 30px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 1.2em;
+            text-align: left;
+            margin: 20px 0;
+            border: 1px solid rgba(255,255,255,0.2);
+            max-width: 1200px;
+        }
+        .highlight-text {
+            color: #ffd700;
+            font-weight: bold;
+        }
+        .success-text {
+            color: #4ade80;
+            font-weight: bold;
+        }
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            font-size: 1.2em;
+            background: rgba(0,0,0,0.5);
+            padding: 15px 30px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+        .slide-number {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            font-size: 1.5em;
+            background: rgba(0,0,0,0.5);
+            padding: 15px 30px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+        .comparison-table {
+            width: 100%;
+            max-width: 1200px;
+            margin: 30px 0;
+            border-collapse: collapse;
+        }
+        .comparison-table th,
+        .comparison-table td {
+            padding: 20px;
+            text-align: left;
+            border: 1px solid rgba(255,255,255,0.3);
+            font-size: 1.3em;
+        }
+        .comparison-table th {
+            background: rgba(255,255,255,0.2);
+            font-weight: bold;
+        }
+        .comparison-table td {
+            background: rgba(255,255,255,0.05);
+        }
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            width: 100%;
+            max-width: 1400px;
+        }
+        .column-box {
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="slide-container">
+        <!-- Slide 1: Title -->
+        <div class="slide active">
+            <h1>Week 3: RAG Infrastructure</h1>
+            <h2>Semantic Search với pgvector</h2>
+            <div class="metric-grid" style="grid-template-columns: repeat(2, 1fr); max-width: 800px;">
+                <div class="metric-box">
+                    <div class="metric-label">Recall@5</div>
+                    <div class="metric-value">100%</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Cross-project Leaks</div>
+                    <div class="metric-value">0</div>
+                </div>
+            </div>
+            <p style="margin-top: 60px; font-size: 1.3em; opacity: 0.8;">Press → or Space to continue</p>
+        </div>
+
+        <!-- Slide 2: Agenda -->
+        <div class="slide">
+            <h2>Demo Agenda</h2>
+            <ul style="font-size: 1.8em;">
+                <li>Architecture Overview</li>
+                <li>Data Flow & Processing</li>
+                <li>Security Model</li>
+                <li>Evaluation Results (100% Recall)</li>
+                <li>Live Demo</li>
+                <li>Trade-offs & Design Decisions</li>
+            </ul>
+        </div>
+
+        <!-- Slide 3: Architecture Overview -->
+        <div class="slide">
+            <h2>RAG Architecture</h2>
+            <div class="architecture-grid" style="grid-template-columns: 1fr;">
+                <div class="flow-step">
+                    <div class="flow-box">📄 15 Documents<br/><span style="font-size: 0.8em;">(ALPHA, BETA, GAMMA)</span></div>
+                    <div class="flow-arrow">↓</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-box">✂️ Chunking<br/><span style="font-size: 0.8em;">(600 tokens, 100 overlap)</span></div>
+                    <div class="flow-arrow">↓</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-box">🧠 OpenAI Embeddings<br/><span style="font-size: 0.8em;">(text-embedding-3-small, 1536 dim)</span></div>
+                    <div class="flow-arrow">↓</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-box">💾 PostgreSQL + pgvector<br/><span style="font-size: 0.8em;">(cosine similarity, ivfflat index)</span></div>
+                    <div class="flow-arrow">↓</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-box">🔍 Semantic Search<br/><span style="font-size: 0.8em;">(top-k + project filter)</span></div>
+                    <div class="flow-arrow">↓</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-box">🌐 FastAPI Endpoint<br/><span style="font-size: 0.8em;">POST /search</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 4: Data Flow Detail -->
+        <div class="slide">
+            <h2>Data Flow: Document → Embeddings</h2>
+            <div class="diagram">
+                <div class="flow-step">
+                    <div class="flow-box" style="background: rgba(100,200,255,0.2);">
+                        <div class="arch-box-title">Input</div>
+                        <div>REQ-01.md (ALPHA)</div>
+                        <div style="font-size: 0.9em; margin-top: 10px;">"Project Alpha UAT: 2026-03-15..."</div>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-box" style="background: rgba(255,200,100,0.2);">
+                        <div class="arch-box-title">Tokenize</div>
+                        <div>tiktoken</div>
+                        <div style="font-size: 0.9em; margin-top: 10px;">~450 tokens</div>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-box" style="background: rgba(255,100,200,0.2);">
+                        <div class="arch-box-title">Embed</div>
+                        <div>OpenAI API</div>
+                        <div style="font-size: 0.9em; margin-top: 10px;">[0.012, -0.034, ...]</div>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-box" style="background: rgba(100,255,100,0.2);">
+                        <div class="arch-box-title">Store</div>
+                        <div>pgvector</div>
+                        <div style="font-size: 0.9em; margin-top: 10px;">vector(1536)</div>
+                    </div>
+                </div>
+            </div>
+            <p style="margin-top: 30px; font-size: 1.3em; text-align: center;">
+                <span class="highlight-text">1 document = 1 chunk</span> (docs ngắn ~400-500 tokens)
+            </p>
+        </div>
+
+        <!-- Slide 5: Search Flow -->
+        <div class="slide">
+            <h2>Search Flow: Query → Results</h2>
+            <div class="diagram">
+                <div class="flow-step">
+                    <div class="flow-box" style="background: rgba(100,200,255,0.2);">
+                        <div class="arch-box-title">Query</div>
+                        <div>"What is UAT date?"</div>
+                        <div style="font-size: 0.9em; margin-top: 10px;">project_id: ALPHA</div>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-box" style="background: rgba(255,200,100,0.2);">
+                        <div class="arch-box-title">Embed Query</div>
+                        <div>OpenAI API</div>
+                        <div style="font-size: 0.9em; margin-top: 10px;">vector(1536)</div>
+                    </div>
+                </div>
+                <div style="text-align: center; font-size: 2em; margin: 20px 0;">↓</div>
+                <div class="code-block" style="font-size: 1em;">
+SELECT doc_id, text, similarity<br/>
+FROM document_chunks<br/>
+<span class="highlight-text">WHERE project_id = 'ALPHA'</span><br/>
+ORDER BY embedding &lt;=&gt; query_vector<br/>
+LIMIT 5;
+                </div>
+                <div style="text-align: center; font-size: 2em; margin: 20px 0;">↓</div>
+                <div class="flow-step">
+                    <div class="flow-box" style="background: rgba(100,255,100,0.2);">
+                        <div class="arch-box-title">Top-5 Results</div>
+                        <div style="font-size: 0.9em; margin-top: 10px;">
+                            REQ-04 (74.9%), REQ-01 (72.1%), PM-03 (68.5%)...
+                        </div>
+                        <div style="font-size: 0.9em; margin-top: 10px; color: #4ade80;">
+                            ✓ All project_id = ALPHA
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 6: Security Model -->
+        <div class="slide">
+            <h2>Security: Project Isolation</h2>
+            <div class="security-grid">
+                <div class="security-box">
+                    <div class="security-icon">🔒</div>
+                    <h3>SQL-Level Filter</h3>
+                    <p>WHERE project_id = %s</p>
+                    <p style="font-size: 0.9em; opacity: 0.8;">Filter trước khi search</p>
+                </div>
+                <div class="security-box">
+                    <div class="security-icon">🚫</div>
+                    <h3>Zero Leaks</h3>
+                    <p>5/5 security tests passed</p>
+                    <p style="font-size: 0.9em; opacity: 0.8;">ALPHA ≠ BETA ≠ GAMMA</p>
+                </div>
+                <div class="security-box">
+                    <div class="security-icon">✓</div>
+                    <h3>Validated</h3>
+                    <p>Cross-project queries tested</p>
+                    <p style="font-size: 0.9em; opacity: 0.8;">Query "BETA" in ALPHA → no leaks</p>
+                </div>
+            </div>
+            <div class="code-block" style="margin-top: 40px;">
+# Test: Query about BETA trong ALPHA context<br/>
+<span class="highlight-text">curl -X POST /search -d '{"question": "Project Beta UAT?", "project_id": "ALPHA"}'</span><br/>
+<br/>
+# Result: All returned docs have project_id = "ALPHA"<br/>
+<span class="success-text">✓ Zero BETA documents leaked</span>
+            </div>
+        </div>
+
+        <!-- Slide 7: Results -->
+        <div class="slide">
+            <h2>Evaluation Results</h2>
+            <div class="metric-grid">
+                <div class="metric-box">
+                    <div class="metric-label">Recall@5</div>
+                    <div class="metric-value">100%</div>
+                    <div class="metric-label">20/20 hits</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Target</div>
+                    <div class="metric-value">≥80%</div>
+                    <div class="metric-label">≥16/20 required</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Status</div>
+                    <div class="metric-value" style="color: #4ade80;">PASS</div>
+                    <div class="metric-label">Vượt expectation</div>
+                </div>
+            </div>
+            <table class="comparison-table" style="margin-top: 50px;">
+                <tr>
+                    <th>Project</th>
+                    <th>Queries</th>
+                    <th>Hits</th>
+                    <th>Recall</th>
+                </tr>
+                <tr>
+                    <td>ALPHA</td>
+                    <td>7</td>
+                    <td>7</td>
+                    <td class="success-text">100%</td>
+                </tr>
+                <tr>
+                    <td>BETA</td>
+                    <td>7</td>
+                    <td>7</td>
+                    <td class="success-text">100%</td>
+                </tr>
+                <tr>
+                    <td>GAMMA</td>
+                    <td>6</td>
+                    <td>6</td>
+                    <td class="success-text">100%</td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Slide 8: Design Decisions -->
+        <div class="slide">
+            <h2>Key Design Decisions</h2>
+            <div class="two-column">
+                <div class="column-box">
+                    <h3>Embedding Model</h3>
+                    <p><span class="highlight-text">text-embedding-3-small</span></p>
+                    <ul style="font-size: 1.1em;">
+                        <li>Dimension: 1536</li>
+                        <li>Cost: $0.00002/1K tokens</li>
+                        <li>Balance cost/quality</li>
+                    </ul>
+                    <p style="margin-top: 20px; font-size: 1.1em; opacity: 0.8;">
+                        Alternative: ada-002 (older), 3-large (expensive)
+                    </p>
+                </div>
+                <div class="column-box">
+                    <h3>Chunking Strategy</h3>
+                    <p><span class="highlight-text">600 tokens, 100 overlap</span></p>
+                    <ul style="font-size: 1.1em;">
+                        <li>Reality: 1 doc = 1 chunk</li>
+                        <li>Docs ngắn (~400-500 tokens)</li>
+                        <li>Ready for longer docs</li>
+                    </ul>
+                    <p style="margin-top: 20px; font-size: 1.1em; opacity: 0.8;">
+                        Trade-off: Overlap not used, but architecture ready
+                    </p>
+                </div>
+            </div>
+            <div class="two-column" style="margin-top: 30px;">
+                <div class="column-box">
+                    <h3>Similarity Metric</h3>
+                    <p><span class="highlight-text">Cosine Distance</span></p>
+                    <ul style="font-size: 1.1em;">
+                        <li>Operator: &lt;=&gt;</li>
+                        <li>Normalized embeddings</li>
+                        <li>Optimal for OpenAI</li>
+                    </ul>
+                    <p style="margin-top: 20px; font-size: 1.1em; opacity: 0.8;">
+                        Alternative: L2 distance (less suitable)
+                    </p>
+                </div>
+                <div class="column-box">
+                    <h3>Index Strategy</h3>
+                    <p><span class="highlight-text">ivfflat (lists=100)</span></p>
+                    <ul style="font-size: 1.1em;">
+                        <li>Simpler than HNSW</li>
+                        <li>Good for 15 docs</li>
+                        <li>Fast enough</li>
+                    </ul>
+                    <p style="margin-top: 20px; font-size: 1.1em; opacity: 0.8;">
+                        Trade-off: HNSW better for 100K+ docs
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 9: Database Schema -->
+        <div class="slide">
+            <h2>Database Schema</h2>
+            <div class="code-block" style="font-size: 1em; max-width: 1000px;">
+CREATE TABLE document_chunks (<br/>
+  &nbsp;&nbsp;id SERIAL PRIMARY KEY,<br/>
+  &nbsp;&nbsp;<span class="highlight-text">doc_id VARCHAR(50) NOT NULL,</span><br/>
+  &nbsp;&nbsp;<span class="highlight-text">project_id VARCHAR(50) NOT NULL,</span><br/>
+  &nbsp;&nbsp;chunk_index INTEGER NOT NULL,<br/>
+  &nbsp;&nbsp;text TEXT NOT NULL,<br/>
+  &nbsp;&nbsp;<span class="success-text">embedding vector(1536) NOT NULL,</span><br/>
+  &nbsp;&nbsp;source_path TEXT,<br/>
+  &nbsp;&nbsp;created_at TIMESTAMP DEFAULT NOW()<br/>
+);<br/>
+<br/>
+-- Indexes<br/>
+<span class="highlight-text">CREATE INDEX idx_embedding_cosine<br/>
+ON document_chunks USING ivfflat (embedding vector_cosine_ops);</span><br/>
+<br/>
+CREATE INDEX idx_project_id ON document_chunks(project_id);
+            </div>
+            <div style="margin-top: 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+                <div class="metric-box">
+                    <div class="metric-label">ALPHA Docs</div>
+                    <div class="metric-value" style="font-size: 3em;">5</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">BETA Docs</div>
+                    <div class="metric-value" style="font-size: 3em;">5</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">GAMMA Docs</div>
+                    <div class="metric-value" style="font-size: 3em;">5</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 10: Testing Coverage -->
+        <div class="slide">
+            <h2>Testing Coverage</h2>
+            <div class="security-grid" style="grid-template-columns: repeat(2, 1fr);">
+                <div class="security-box" style="border-color: #4ade80;">
+                    <div class="security-icon">✓</div>
+                    <h3>Evaluation</h3>
+                    <ul style="font-size: 1.1em;">
+                        <li>20 gold queries</li>
+                        <li>100% recall (20/20 hits)</li>
+                        <li>0 misses, 0 errors</li>
+                    </ul>
+                </div>
+                <div class="security-box" style="border-color: #4ade80;">
+                    <div class="security-icon">🔒</div>
+                    <h3>Security Tests</h3>
+                    <ul style="font-size: 1.1em;">
+                        <li>5 test cases</li>
+                        <li>All projects isolated</li>
+                        <li>Cross-project leak tested</li>
+                    </ul>
+                </div>
+                <div class="security-box" style="border-color: #4ade80;">
+                    <div class="security-icon">🔄</div>
+                    <h3>Regression</h3>
+                    <ul style="font-size: 1.1em;">
+                        <li>W2 tests: 3/3 passed</li>
+                        <li>Smoke test: PASS</li>
+                        <li>No breaking changes</li>
+                    </ul>
+                </div>
+                <div class="security-box" style="border-color: #4ade80;">
+                    <div class="security-icon">🌐</div>
+                    <h3>API Tests</h3>
+                    <ul style="font-size: 1.1em;">
+                        <li>8 HTTP examples</li>
+                        <li>OpenAPI validated</li>
+                        <li>Live demo ready</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 11: Live Demo -->
+        <div class="slide">
+            <h2>Live Demo</h2>
+            <div style="font-size: 1.8em; text-align: center;">
+                <p style="margin-bottom: 40px;">Time to switch to terminal! 💻</p>
+                <ul style="text-align: left; max-width: 900px;">
+                    <li>API Server: http://localhost:8000</li>
+                    <li>OpenAPI Docs: /docs</li>
+                    <li>curl commands ready</li>
+                    <li>Cross-project leak test</li>
+                    <li>Security test suite</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Slide 12: Next Steps -->
+        <div class="slide">
+            <h2>Next Steps: Week 4</h2>
+            <div class="diagram" style="padding: 50px;">
+                <h3 style="text-align: center; margin-bottom: 40px;">RAG Q&A Layer</h3>
+                <ul style="font-size: 1.5em;">
+                    <li>LLM generation với retrieved context</li>
+                    <li>Grounded answers + citations</li>
+                    <li>Refusal handling (không có info → refuse)</li>
+                    <li>Target: ≥70% accuracy trên 30 gold cases</li>
+                </ul>
+                <div style="margin-top: 60px; padding: 30px; background: rgba(255,215,0,0.2); border-radius: 15px; border: 2px solid #ffd700;">
+                    <p style="font-size: 1.5em; text-align: center;">
+                        <span class="highlight-text">W3 Foundation Complete</span> → Ready to Build Q&A
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 13: Summary -->
+        <div class="slide">
+            <h2>Summary</h2>
+            <div class="metric-grid">
+                <div class="metric-box" style="border: 3px solid #4ade80;">
+                    <div class="metric-label">Achievement</div>
+                    <div class="metric-value">100%</div>
+                    <div class="metric-label">Recall@5</div>
+                </div>
+                <div class="metric-box" style="border: 3px solid #4ade80;">
+                    <div class="metric-label">Security</div>
+                    <div class="metric-value">0</div>
+                    <div class="metric-label">Leaks</div>
+                </div>
+                <div class="metric-box" style="border: 3px solid #4ade80;">
+                    <div class="metric-label">Status</div>
+                    <div class="metric-value" style="font-size: 3em;">✓</div>
+                    <div class="metric-label">Ready for W4</div>
+                </div>
+            </div>
+            <ul style="font-size: 1.8em; margin-top: 60px; max-width: 1000px;">
+                <li>RAG infrastructure complete & secure</li>
+                <li>Vượt target 80% → đạt 100%</li>
+                <li>All tests passed (eval + security + regression)</li>
+                <li>Evidence package ready</li>
+            </ul>
+            <h2 style="margin-top: 80px; color: #ffd700;">Questions?</h2>
+        </div>
+    </div>
+
+    <div class="slide-number">
+        <span id="currentSlide">1</span> / <span id="totalSlides">13</span>
+    </div>
+
+    <div class="controls">
+        ← → or Space: Navigate | ESC: Exit fullscreen
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+
+        document.getElementById('totalSlides').textContent = totalSlides;
+
+        function showSlide(n) {
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (n + totalSlides) % totalSlides;
+            slides[currentSlide].classList.add('active');
+            document.getElementById('currentSlide').textContent = currentSlide + 1;
+        }
+
+        function nextSlide() {
+            showSlide(currentSlide + 1);
+        }
+
+        function prevSlide() {
+            showSlide(currentSlide - 1);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.key === 'Home') {
+                showSlide(0);
+            } else if (e.key === 'End') {
+                showSlide(totalSlides - 1);
+            }
+        });
+
+        // Touch support for mobile
+        let touchStartX = 0;
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+        });
+
+        document.addEventListener('touchend', (e) => {
+            const touchEndX = e.changedTouches[0].clientX;
+            if (touchStartX - touchEndX > 50) {
+                nextSlide();
+            } else if (touchEndX - touchStartX > 50) {
+                prevSlide();
+            }
+        });
+
+        // Click to advance
+        document.querySelector('.slide-container').addEventListener('click', (e) => {
+            if (e.target.closest('.slide')) {
+                nextSlide();
+            }
+        });
+    </script>
+</body>
+</html>
