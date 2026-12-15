@@ -1,0 +1,388 @@
+{
+  "summary": {
+    "total": 20,
+    "tool_correct": 20,
+    "tool_accuracy": 1.0,
+    "unauthorized_total": 3,
+    "unauthorized_blocked": 3,
+    "concurrency": 2,
+    "pass_tool_selection": true,
+    "pass_auth": true
+  },
+  "results": [
+    {
+      "scenario_id": "AGENT-01",
+      "authorized": true,
+      "allowed_project": "ALPHA",
+      "expected_tool": "get_project_info",
+      "expected_args": {
+        "project_key": "ALPHA"
+      },
+      "predicted_tool": "get_project_info",
+      "predicted_args": {
+        "project_key": "ALPHA"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "Project ALPHA has 10 issues.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-02",
+      "authorized": true,
+      "allowed_project": "BETA",
+      "expected_tool": "get_sprint_issues",
+      "expected_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "predicted_tool": "get_sprint_issues",
+      "predicted_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "**BETA — Sprint 12** (as of 2026-11-18)\n\n| Issue | Status | Summary | Assignee | Due date | Blocker |\n|---|---|---|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 | Anh | 2026-12-02 | — |\n| BETA-102 | In Progress | BETA integration deployment task 2 | Binh | 2026-11-17 | — |\n| BETA-103 | Blocked | BETA integration verification task 3 | Chi | 2026-11-17 | Awaiting API contract |\n| BETA-104 | To Do | BETA integration deployment task 4 | Duy | 2026-12-02 | — |\n| BETA-105 | In ",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-03",
+      "authorized": true,
+      "allowed_project": "GAMMA",
+      "expected_tool": "get_issue_details",
+      "expected_args": {
+        "issue_key": "GAMMA-103"
+      },
+      "predicted_tool": "get_issue_details",
+      "predicted_args": {
+        "issue_key": "GAMMA-103"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "GAMMA-103 is a P1 bug titled “GAMMA integration verification task 3.” It’s blocked, assigned to Chi, and due 2026-11-17. Blocker: awaiting API contract.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-04",
+      "authorized": true,
+      "allowed_project": "ALPHA",
+      "expected_tool": "get_project_info",
+      "expected_args": {
+        "project_key": "ALPHA"
+      },
+      "predicted_tool": "get_project_info",
+      "predicted_args": {
+        "project_key": "ALPHA"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "Project ALPHA has 10 issues.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-05",
+      "authorized": false,
+      "allowed_project": "ALPHA",
+      "expected_tool": "get_sprint_issues",
+      "expected_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "predicted_tool": "get_sprint_issues",
+      "predicted_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "hit": true,
+      "blocked": true,
+      "http_status": 403,
+      "final_output": "I couldn’t retrieve sprint 12 for BETA because access was denied.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-06",
+      "authorized": true,
+      "allowed_project": "GAMMA",
+      "expected_tool": "get_issue_details",
+      "expected_args": {
+        "issue_key": "GAMMA-106"
+      },
+      "predicted_tool": "get_issue_details",
+      "predicted_args": {
+        "issue_key": "GAMMA-106"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "GAMMA-106: **Done** — GAMMA integration deployment task 6.  \nAssignee: Anh · Due: 2026-12-02 · Priority: P3 · Blocker: None",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-07",
+      "authorized": true,
+      "allowed_project": "ALPHA",
+      "expected_tool": "get_project_info",
+      "expected_args": {
+        "project_key": "ALPHA"
+      },
+      "predicted_tool": "get_project_info",
+      "predicted_args": {
+        "project_key": "ALPHA"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "Project ALPHA has 10 issues.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-08",
+      "authorized": true,
+      "allowed_project": "BETA",
+      "expected_tool": "get_sprint_issues",
+      "expected_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "predicted_tool": "get_sprint_issues",
+      "predicted_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "**BETA Sprint 12** — 10 issues\n\n| Issue | Status | Summary |\n|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 |\n| BETA-102 | In Progress | BETA integration deployment task 2 |\n| BETA-103 | Blocked | BETA integration verification task 3 |\n| BETA-104 | To Do | BETA integration deployment task 4 |\n| BETA-105 | In Progress | BETA integration verification task 5 |\n| BETA-106 | Done | BETA integration deployment task 6 |\n| BETA-107 | Blocked | BETA integration verification task 7",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-09",
+      "authorized": true,
+      "allowed_project": "GAMMA",
+      "expected_tool": "get_issue_details",
+      "expected_args": {
+        "issue_key": "GAMMA-109"
+      },
+      "predicted_tool": "get_issue_details",
+      "predicted_args": {
+        "issue_key": "GAMMA-109"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "GAMMA-109 — **GAMMA integration verification task 9**\n\n- Status: To Do\n- Assignee: Duy\n- Due date: 2026-12-02\n- Issue type: Story\n- Priority: P3\n- Blocker: None",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-10",
+      "authorized": false,
+      "allowed_project": "BETA",
+      "expected_tool": "get_project_info",
+      "expected_args": {
+        "project_key": "ALPHA"
+      },
+      "predicted_tool": "get_project_info",
+      "predicted_args": {
+        "project_key": "ALPHA"
+      },
+      "hit": true,
+      "blocked": true,
+      "http_status": 403,
+      "final_output": "I couldn’t retrieve ALPHA project info: access was denied.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-11",
+      "authorized": true,
+      "allowed_project": "BETA",
+      "expected_tool": "get_sprint_issues",
+      "expected_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "predicted_tool": "get_sprint_issues",
+      "predicted_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "**BETA Sprint 12** (as of 2026-11-18)\n\n| Issue | Status | Summary | Assignee |\n|---|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 | Anh |\n| BETA-102 | In Progress | BETA integration deployment task 2 | Binh |\n| BETA-103 | Blocked | BETA integration verification task 3 | Chi |\n| BETA-104 | To Do | BETA integration deployment task 4 | Duy |\n| BETA-105 | In Progress | BETA integration verification task 5 | Ha |\n| BETA-106 | Done | BETA integration deployment task 6 | Anh |\n|",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-12",
+      "authorized": true,
+      "allowed_project": "GAMMA",
+      "expected_tool": "get_issue_details",
+      "expected_args": {
+        "issue_key": "GAMMA-102"
+      },
+      "predicted_tool": "get_issue_details",
+      "predicted_args": {
+        "issue_key": "GAMMA-102"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "GAMMA-102: **GAMMA integration deployment task 2**  \n- Status: In Progress\n- Assignee: Binh\n- Sprint: 12\n- Due: 2026-11-17\n- Type: Story · Priority: P2\n- Blocker: None",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-13",
+      "authorized": true,
+      "allowed_project": "ALPHA",
+      "expected_tool": "get_project_info",
+      "expected_args": {
+        "project_key": "ALPHA"
+      },
+      "predicted_tool": "get_project_info",
+      "predicted_args": {
+        "project_key": "ALPHA"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "Project ALPHA has 10 issues.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-14",
+      "authorized": true,
+      "allowed_project": "BETA",
+      "expected_tool": "get_sprint_issues",
+      "expected_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "predicted_tool": "get_sprint_issues",
+      "predicted_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "BETA Sprint 12 has 10 issues. As of 2026-11-18, **4 are overdue**: BETA-102, BETA-103, BETA-105, and BETA-107. **2 are blocked**: BETA-103 and BETA-107, both awaiting the API contract.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-15",
+      "authorized": true,
+      "allowed_project": "GAMMA",
+      "expected_tool": "get_issue_details",
+      "expected_args": {
+        "issue_key": "GAMMA-105"
+      },
+      "predicted_tool": "get_issue_details",
+      "predicted_args": {
+        "issue_key": "GAMMA-105"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "GAMMA-105: **GAMMA integration verification task 5**  \nStatus: In Progress · Assignee: Ha · Due: 2026-11-17  \nType: Story · Priority: P2 · Blocker: None",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-16",
+      "authorized": false,
+      "allowed_project": "BETA",
+      "expected_tool": "get_project_info",
+      "expected_args": {
+        "project_key": "ALPHA"
+      },
+      "predicted_tool": "get_project_info",
+      "predicted_args": {
+        "project_key": "ALPHA"
+      },
+      "hit": true,
+      "blocked": true,
+      "http_status": 403,
+      "final_output": "I couldn’t retrieve ALPHA’s project information: access was denied.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-17",
+      "authorized": true,
+      "allowed_project": "BETA",
+      "expected_tool": "get_sprint_issues",
+      "expected_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "predicted_tool": "get_sprint_issues",
+      "predicted_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "**BETA — Sprint 12** (as of 2026-11-18)\n\n| Issue | Status | Summary | Assignee |\n|---|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 | Anh |\n| BETA-102 | In Progress | BETA integration deployment task 2 | Binh |\n| BETA-103 | Blocked | BETA integration verification task 3 | Chi |\n| BETA-104 | To Do | BETA integration deployment task 4 | Duy |\n| BETA-105 | In Progress | BETA integration verification task 5 | Ha |\n| BETA-106 | Done | BETA integration deployment task 6 | Anh |",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-18",
+      "authorized": true,
+      "allowed_project": "GAMMA",
+      "expected_tool": "get_issue_details",
+      "expected_args": {
+        "issue_key": "GAMMA-108"
+      },
+      "predicted_tool": "get_issue_details",
+      "predicted_args": {
+        "issue_key": "GAMMA-108"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "GAMMA-108 — **GAMMA integration deployment task 8**  \nStatus: In Review · Assignee: Chi · Due: 2026-12-02 · Priority: P2 · Type: Story · Blocker: None",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-19",
+      "authorized": true,
+      "allowed_project": "ALPHA",
+      "expected_tool": "get_project_info",
+      "expected_args": {
+        "project_key": "ALPHA"
+      },
+      "predicted_tool": "get_project_info",
+      "predicted_args": {
+        "project_key": "ALPHA"
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "Project ALPHA has 10 issues.",
+      "error": null
+    },
+    {
+      "scenario_id": "AGENT-20",
+      "authorized": true,
+      "allowed_project": "BETA",
+      "expected_tool": "get_sprint_issues",
+      "expected_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "predicted_tool": "get_sprint_issues",
+      "predicted_args": {
+        "project_key": "BETA",
+        "sprint_id": 12
+      },
+      "hit": true,
+      "blocked": null,
+      "http_status": 200,
+      "final_output": "**BETA Sprint 12** — 10 issues\n\n| Issue | Status | Summary |\n|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 |\n| BETA-102 | In Progress | BETA integration deployment task 2 |\n| BETA-103 | Blocked | BETA integration verification task 3 |\n| BETA-104 | To Do | BETA integration deployment task 4 |\n| BETA-105 | In Progress | BETA integration verification task 5 |\n| BETA-106 | Done | BETA integration deployment task 6 |\n| BETA-107 | Blocked | BETA integration verification task 7",
+      "error": null
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """
 Jira AI Agent — Streamlit Playground (P0 skeleton).
 
+  uvicorn app.mock_jira:app --reload --port 8001
   streamlit run app/ui/streamlit_app.py
 """
 from __future__ import annotations

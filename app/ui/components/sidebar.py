@@ -19,28 +19,36 @@ SCENARIOS = (
 def render_sidebar() -> None:
     st.markdown('<p class="ja-panel-title">Workspace</p>', unsafe_allow_html=True)
     st.session_state.execution_mode = st.radio(
-        "Execution Mode",
+        "Mode",
         options=["Mock", "Live"],
         index=0 if st.session_state.execution_mode == "Mock" else 1,
         horizontal=True,
+        label_visibility="collapsed",
     )
     st.session_state.allowed_project = st.selectbox(
-        "Allowed Project",
+        "Allowed project",
         options=["ALPHA", "BETA", "GAMMA"],
         index=["ALPHA", "BETA", "GAMMA"].index(st.session_state.allowed_project),
         help="Teaching mock: sets X-Allowed-Project. Not production auth.",
     )
     if st.session_state.execution_mode == "Mock":
-        st.caption("Model: Mock LLM (no API calls) · cost $0 simulated")
+        st.caption("Mock LLM · $0")
     else:
-        st.caption(f"Model: `{os.environ.get('OPENAI_MODEL', '(not set)')}` · real tokens/cost")
+        st.caption(f"`{os.environ.get('OPENAI_MODEL', '(not set)')}` · live cost")
 
-    st.markdown('<p class="ja-panel-title">Available Tools</p>', unsafe_allow_html=True)
-    for name in TOOLS:
-        st.markdown(f"- `{name}`")
+    st.markdown('<p class="ja-panel-title">Tools</p>', unsafe_allow_html=True)
+    chips = " ".join(f'<span class="ja-chip"><code>{name}</code></span>' for name in TOOLS)
+    st.markdown(f'<div class="ja-chip-row">{chips}</div>', unsafe_allow_html=True)
 
-    st.markdown('<p class="ja-panel-title">Demo Scenarios</p>', unsafe_allow_html=True)
-    st.radio("Scenario", options=SCENARIOS, key="demo_scenario", label_visibility="collapsed")
+    st.markdown('<p class="ja-panel-title">Scenario</p>', unsafe_allow_html=True)
+    if st.session_state.demo_scenario not in SCENARIOS:
+        st.session_state.demo_scenario = SCENARIOS[0]
+    st.selectbox(
+        "Scenario",
+        options=list(SCENARIOS),
+        key="demo_scenario",
+        label_visibility="collapsed",
+    )
     help_text = SCENARIO_HELP.get(st.session_state.demo_scenario, "")
     if help_text:
         st.caption(help_text)
@@ -53,6 +61,6 @@ def render_sidebar() -> None:
         st.session_state.last_error = None
         st.rerun()
 
-    if st.button("Clear Conversation", use_container_width=True):
+    if st.button("Clear chat", use_container_width=True):
         clear_conversation()
         st.rerun()

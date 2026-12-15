@@ -1,9 +1,20 @@
 """Main chat panel — scroll, show user msg first, then Thinking…"""
 from __future__ import annotations
+from pathlib import Path
+
 import streamlit as st
+import streamlit.components.v1 as components
 from app.ui.modes.live_runner import run_live
 from app.ui.modes.mock_runner import run_mock
 from app.ui.styles import DANGER, JIRA_BLUE, WARN
+
+_ASSETS = Path(__file__).resolve().parents[1] / "assets"
+AVATAR_BOT = str(_ASSETS / "avatar_bot.png")
+AVATAR_USER = str(_ASSETS / "avatar_user.png")
+
+
+def _avatar_for(role: str) -> str:
+    return AVATAR_USER if role == "user" else AVATAR_BOT
 
 
 def _error_tip(mode: str, exc: BaseException) -> str:
@@ -60,10 +71,23 @@ def queue_user_prompt(prompt: str) -> None:
     st.session_state.last_error = None
 
 
+def _scenario_id_for_ui(mode: str) -> str:
+    """Map demo label → id ổn định (không dùng tên hiển thị thô)."""
+    demo = st.session_state.get("demo_scenario") or "Freeform"
+    slug = (
+        str(demo)
+        .strip()
+        .replace(" ", "_")
+        .replace("/", "_")
+        .replace("-", "_")
+    )
+    return f"UI-{mode}-{slug}"
+
+
 def _execute_queued_prompt(prompt: str) -> None:
     mode = st.session_state.execution_mode
     allowed = st.session_state.allowed_project
-    scenario_id = st.session_state.get("demo_scenario", mode.upper())
+    scenario_id = _scenario_id_for_ui(mode)
     try:
         if mode == "Live":
             result = run_live(prompt, allowed_project=allowed, scenario_id=scenario_id)
@@ -110,7 +134,7 @@ def render_chat_panel() -> None:
                 unsafe_allow_html=True,
             )
         for i, msg in enumerate(st.session_state.messages):
-            with st.chat_message(msg["role"]):
+            with st.chat_message(msg["role"], avatar=_avatar_for(msg["role"])):
                 st.markdown(msg["content"])
                 if (
                     msg["role"] == "assistant"
@@ -121,26 +145,47 @@ def render_chat_panel() -> None:
                     st.caption("Sprint metrics from Python evidence (not LLM text)")
                     _render_health_cards(st.session_state.last_health_metrics)
 
-        # ChatGPT-style typing dots at bottom of chat frame
+        # Chỉ 1 indicator: typing dots trong khung chat (không dùng st.spinner ở dưới).
         if st.session_state.get("agent_busy"):
-            with st.chat_message("assistant"):
+            with st.chat_message("assistant", avatar=AVATAR_BOT):
                 st.markdown(
                     _typing_indicator_html(st.session_state.get("agent_status")),
                     unsafe_allow_html=True,
                 )
 
+        # Scroll khung chat xuống tin / Thinking mới nhất.
+        if st.session_state.messages or st.session_state.get("agent_busy"):
+            components.html(
+                """
+<script>
+(function () {
+  const doc = window.parent.document;
+  const boxes = doc.querySelectorAll('[data-testid="stVerticalBlockBorderWrapper"]');
+  for (const box of boxes) {
+    const scrollables = box.querySelectorAll('div');
+    for (const n of scrollables) {
+      if (n.scrollHeight > n.clientHeight + 24) {
+        n.scrollTop = n.scrollHeight;
+      }
+    }
+  }
+})();
+</script>
+                """,
+                height=0,
+            )
+
     if st.session_state.get("last_error") and not st.session_state.get("agent_busy"):
         st.error(st.session_state.last_error)
 
-    # 1) Paint Thinking + user chat → 2) rồi mới gọi agent
+    # 1) Paint user + Thinking trong chat → 2) rồi mới gọi agent (không spinner ngoài khung)
     if st.session_state.get("run_queue"):
         if not st.session_state.get("thinking_painted"):
             st.session_state.thinking_painted = True
             st.rerun()
         prompt = st.session_state.run_queue
         st.session_state.run_queue = None
-        with st.spinner(st.session_state.get("agent_status") or "Thinking…"):
-            _execute_queued_prompt(prompt)
+        _execute_queued_prompt(prompt)
         st.session_state.agent_busy = False
         st.session_state.agent_status = None
         st.session_state.thinking_painted = False
