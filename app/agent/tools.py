@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import Any, Protocol
 import httpx
-from app.agent.context import get_allowed_project
+from app.agent.context import get_allowed_project, get_force_transport_error
 
 MOCK_JIRA_URL = os.environ.get("MOCK_JIRA_URL", "http://127.0.0.1:8001")
 
@@ -32,6 +32,9 @@ def _headers() -> dict[str, str]:
 
 
 def _get(path: str):
+    if get_force_transport_error():
+        # Demo "API Failure": lỗi call / đường truyền (không lộ URL nội bộ ra UI).
+        raise httpx.ConnectError("Connection to Jira failed")
     r = _client().get(path, headers=_headers())
     r.raise_for_status()
     return r.json()

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
+from app.agent.context import set_force_transport_error
+from app.agent.errors import user_facing_tool_error
 from app.ui.modes.live_runner import run_live
 from app.ui.modes.mock_runner import run_mock
 from app.ui.styles import DANGER, JIRA_BLUE, WARN
@@ -88,6 +90,8 @@ def _execute_queued_prompt(prompt: str) -> None:
     mode = st.session_state.execution_mode
     allowed = st.session_state.allowed_project
     scenario_id = _scenario_id_for_ui(mode)
+    demo = st.session_state.get("demo_scenario")
+    set_force_transport_error(demo == "API Failure")
     try:
         if mode == "Live":
             result = run_live(prompt, allowed_project=allowed, scenario_id=scenario_id)
@@ -95,16 +99,19 @@ def _execute_queued_prompt(prompt: str) -> None:
             result = run_mock(prompt, allowed_project=allowed, scenario_id=scenario_id)
     except Exception as e:
         tip = _error_tip(mode, e)
+        safe = user_facing_tool_error(e)
         st.session_state.messages.append(
-            {"role": "assistant", "content": f"**Error ({mode} Mode):** {e}\n\n{tip}"}
+            {"role": "assistant", "content": f"**Error ({mode} Mode):** {safe}\n\n{tip}"}
         )
-        st.session_state.last_error = str(e)
+        st.session_state.last_error = safe
         st.session_state.last_traces = []
         st.session_state.last_events = []
         st.session_state.last_evidence = None
         st.session_state.last_usage = []
         st.session_state.last_health_metrics = None
         return
+    finally:
+        set_force_transport_error(False)
 
     _apply_result(result)
     st.session_state.messages.append({"role": "assistant", "content": result["final_text"]})
@@ -175,8 +182,7 @@ def render_chat_panel() -> None:
                 height=0,
             )
 
-    if st.session_state.get("last_error") and not st.session_state.get("agent_busy"):
-        st.error(st.session_state.last_error)
+    # Lỗi chỉ hiện trong bubble chat (không banner st.error trùng).
 
     # 1) Paint user + Thinking trong chat → 2) rồi mới gọi agent (không spinner ngoài khung)
     if st.session_state.get("run_queue"):

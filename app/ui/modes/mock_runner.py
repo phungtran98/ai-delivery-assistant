@@ -9,7 +9,7 @@ from typing import Any
 
 from app.agent import tools as jira
 from app.agent.context import set_allowed_project
-from app.agent.errors import http_status_from_exc
+from app.agent.errors import http_status_from_exc, user_facing_tool_error
 from app.agent.trace import clear_traces, get_traces, log_llm_usage, log_tool, set_scenario_id
 from app.ui.events import traces_to_events
 
@@ -82,14 +82,10 @@ def run_mock(
             final_text = f"{args['project_key']} sprint {args['sprint_id']}: {len(issues)} issues.\n{keys}"
     except Exception as e:
         status = http_status_from_exc(e)
-        log_tool(tool, args, error=str(e), http_status=status)
-        error = str(e)
-        if status == 403:
-            final_text = "Access denied: allowed project does not match the requested resource."
-        elif status == 404:
-            final_text = "Not found: project or issue does not exist."
-        else:
-            final_text = f"Tool failed (HTTP {status}). Data could not be retrieved."
+        safe = user_facing_tool_error(e)
+        log_tool(tool, args, error=safe, http_status=status)
+        error = safe
+        final_text = safe
 
     log_llm_usage(
         "mock_runner",

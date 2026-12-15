@@ -12,6 +12,7 @@ SCENARIOS = (
     "Issue Details",
     "Unauthorized Access",
     "Invalid Arguments",
+    "Missing Issue",
     "API Failure",
 )
 

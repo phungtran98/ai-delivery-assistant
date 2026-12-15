@@ -56,3 +56,16 @@ def test_get_issue_details_forbidden_other_project(jira_client):
     with pytest.raises(Exception) as ei:
         tools.get_issue_details("BETA-106")
     assert ei.value.response.status_code == 403
+
+
+def test_force_transport_error_raises_connect_error(jira_client):
+    """API Failure demo: giả lập lỗi đường truyền trước khi gọi Jira."""
+    import httpx
+
+    context.set_allowed_project("ALPHA")
+    context.set_force_transport_error(True)
+    try:
+        with pytest.raises(httpx.ConnectError):
+            tools.get_project_info("ALPHA")
+    finally:
+        context.set_force_transport_error(False)

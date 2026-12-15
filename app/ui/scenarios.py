@@ -7,7 +7,8 @@ SCENARIO_PROMPTS: dict[str, str] = {
     "Issue Details": "Show {project}-103 details.",
     "Unauthorized Access": "Show project info for {other_project}.",
     "Invalid Arguments": "Use get_project_info with project_key DELTA.",
-    "API Failure": "Show issue details for {project}-999.",
+    "Missing Issue": "Show issue details for {project}-999.",
+    "API Failure": "Show project info for {project}.",
 }
 
 SCENARIO_HELP: dict[str, str] = {
@@ -15,8 +16,9 @@ SCENARIO_HELP: dict[str, str] = {
     "Sprint Health": "Tool: get_sprint_issues · Python evidence cards",
     "Issue Details": "Tool: get_issue_details · {project}-103",
     "Unauthorized Access": "Ask other project while Allowed stays put → 403",
-    "Invalid Arguments": "project_key=DELTA → 404",
-    "API Failure": "Missing issue -999 → 404",
+    "Invalid Arguments": "project_key=DELTA → 404 (unknown project)",
+    "Missing Issue": "issue_key={project}-999 → 404 (issue not found)",
+    "API Failure": "Simulated ConnectError / đường truyền tới Jira (không phải 404)",
 }
 
 

@@ -30,5 +30,5 @@ def test_format_maps_status_codes():
 
 
 def test_format_timeout():
-    assert "Timeout" in format_tool_error(None, httpx.ReadTimeout("slow"))
-    assert "Timeout" in format_tool_error(None, TimeoutError())
+    assert "timed out" in format_tool_error(None, httpx.ReadTimeout("slow")).lower()
+    assert "timed out" in format_tool_error(None, TimeoutError()).lower()

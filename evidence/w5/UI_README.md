@@ -41,7 +41,8 @@ Lỗi Live **không** tự chuyển sang Mock.
 | Issue Details | `{project}-103` |
 | Unauthorized Access | Hỏi project khác với Allowed Project → 403 |
 | Invalid Arguments | `DELTA` → 404 |
-| API Failure | Issue `-999` → 404 |
+| Missing Issue | Issue `-999` → 404 (issue not found) |
+| API Failure | Giả lập lỗi call/đường truyền (`ConnectError`) tới mock Jira |
 
 Allowed Project chỉ là teaching mock (header `X-Allowed-Project`), không phải auth production.
 
