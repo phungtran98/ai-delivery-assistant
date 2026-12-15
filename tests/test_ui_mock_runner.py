@@ -1,5 +1,4 @@
-"""P1: mock runner uses real tools + evidence (TestClient, no LLM)."""
-from datetime import date
+"""P1: mock runner uses real tools (TestClient, no LLM)."""
 import pytest
 from fastapi.testclient import TestClient
 from app.mock_jira import app
@@ -16,7 +15,7 @@ def jira_client():
     tools.set_http_client(None)
 
 
-def test_mock_sprint_health_evidence(jira_client):
+def test_mock_sprint_issues(jira_client):
     result = run_mock(
         "Show ALPHA sprint 12 health.",
         allowed_project="ALPHA",
@@ -24,12 +23,12 @@ def test_mock_sprint_health_evidence(jira_client):
     )
     assert result["ok"] is True
     assert result["simulated"] is True
-    assert result["health_metrics"]["total"] == 10
-    assert result["health_metrics"]["overdue"] == 4
-    assert result["health_metrics"]["blocked"] == 2
-    assert result["evidence"]["as_of"] == "2026-11-18"
+    assert result["evidence"] is None
+    assert result["health_metrics"] is None
+    assert "10 issues" in result["final_text"]
     assert any(t.get("kind") == "llm_usage" and t.get("simulated") for t in result["traces"])
     assert result["traces"][-1].get("estimated_cost_usd") == 0.0
+
 
 
 def test_mock_unauthorized(jira_client):

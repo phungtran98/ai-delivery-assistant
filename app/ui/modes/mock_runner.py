@@ -1,20 +1,18 @@
 """
-Mock execution: tools + auth + evidence thật, không gọi LLM.
+Mock execution: tools + auth thật, không gọi LLM.
 Cost/token = 0, gắn simulated=true.
+Câu trả lời cuối ghép từ raw tool result (không Python overdue/blocked riêng).
 """
 from __future__ import annotations
 import re
-from datetime import date
 from typing import Any
 
 from app.agent import tools as jira
-from app.agent.analyze import sprint_health_evidence
 from app.agent.context import set_allowed_project
 from app.agent.errors import http_status_from_exc
 from app.agent.trace import clear_traces, get_traces, log_llm_usage, log_tool, set_scenario_id
 from app.ui.events import traces_to_events
 
-AS_OF = date(2026, 11, 18)
 _ISSUE_RE = re.compile(r"\b(ALPHA|BETA|GAMMA)-(\d+)\b", re.I)
 _SPRINT_RE = re.compile(r"sprint\s+(\d+)", re.I)
 
@@ -37,7 +35,7 @@ def _pick_intent(message: str, allowed_project: str) -> dict[str, Any]:
                 project = p
                 break
         sprint_id = int(m_sprint.group(1)) if m_sprint else 12
-        return {"tool": "get_sprint_issues", "args": {"project_key": project, "sprint_id": sprint_id}, "health": True}
+        return {"tool": "get_sprint_issues", "args": {"project_key": project, "sprint_id": sprint_id}}
     if "project" in lower or "overview" in lower or "info" in lower:
         project = allowed_project
         for p in ("ALPHA", "BETA", "GAMMA"):
@@ -46,25 +44,6 @@ def _pick_intent(message: str, allowed_project: str) -> dict[str, Any]:
                 break
         return {"tool": "get_project_info", "args": {"project_key": project}}
     return {"tool": "get_project_info", "args": {"project_key": allowed_project}}
-
-
-def _summary_from_evidence(evidence: dict) -> str:
-    overdue = [r["issue_key"] for r in evidence.get("overdue") or []]
-    blocked = [r["issue_key"] for r in evidence.get("blocked") or []]
-    n = len(evidence.get("allowed_issue_keys") or [])
-    overdue_lines = "\n".join(f"- {k}" for k in overdue) if overdue else "- None"
-    blocked_lines = "\n".join(f"- {k}" for k in blocked) if blocked else "- None"
-    if overdue or blocked:
-        conclusion = "The sprint requires attention due to overdue and blocked issues."
-    else:
-        conclusion = "The sprint looks healthy."
-    return (
-        "Sprint Health Summary\n\n"
-        f"Overview:\nThe sprint has {n} issues.\n\n"
-        f"Overdue:\n{overdue_lines}\n\n"
-        f"Blocked:\n{blocked_lines}\n\n"
-        f"Conclusion:\n{conclusion}"
-    )
 
 
 def run_mock(
@@ -80,8 +59,6 @@ def run_mock(
     intent = _pick_intent(message, allowed_project)
     tool = intent["tool"]
     args = intent["args"]
-    evidence = None
-    health_metrics = None
     final_text = ""
     error = None
 
@@ -101,17 +78,8 @@ def run_mock(
         else:
             issues = jira.get_sprint_issues(args["project_key"], args["sprint_id"])
             log_tool(tool, args, result=issues, http_status=200)
-            if intent.get("health"):
-                evidence = sprint_health_evidence(issues, AS_OF)
-                health_metrics = {
-                    "total": len(evidence["allowed_issue_keys"]),
-                    "overdue": len(evidence["overdue"]),
-                    "blocked": len(evidence["blocked"]),
-                }
-                final_text = _summary_from_evidence(evidence)
-            else:
-                keys = ", ".join(i["issue_key"] for i in issues[:10])
-                final_text = f"{args['project_key']} sprint {args['sprint_id']}: {len(issues)} issues.\n{keys}"
+            keys = ", ".join(i["issue_key"] for i in issues[:10])
+            final_text = f"{args['project_key']} sprint {args['sprint_id']}: {len(issues)} issues.\n{keys}"
     except Exception as e:
         status = http_status_from_exc(e)
         log_tool(tool, args, error=str(e), http_status=status)
@@ -131,7 +99,6 @@ def run_mock(
         output_tokens=0,
         total_tokens=0,
     )
-    # mark last usage row as simulated
     traces = get_traces()
     for t in traces:
         if t.get("kind") == "llm_usage":
@@ -144,8 +111,8 @@ def run_mock(
         "ok": error is None,
         "final_text": final_text,
         "traces": traces,
-        "evidence": evidence,
-        "health_metrics": health_metrics,
+        "evidence": None,
+        "health_metrics": None,
         "events": events,
         "error": error,
         "simulated": True,

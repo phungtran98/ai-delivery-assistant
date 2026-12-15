@@ -31,9 +31,6 @@ def traces_to_events(traces: list[dict], *, request_text: str) -> list[dict]:
             "detail": f"{t.get('tool_name')} → HTTP {status}" + (f" · {t.get('error')}" if t.get("error") else ""),
         })
 
-    if any(t.get("tool_name") == "get_sprint_issues" and t.get("ok") for t in tool_rows):
-        events.append({"step": "Evidence generated", "ok": True, "detail": "sprint_health_evidence"})
-
     for u in usage_rows:
         events.append({
             "step": "LLM usage recorded",

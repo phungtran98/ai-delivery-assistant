@@ -5,9 +5,8 @@ Flow ngắn:
   1) set allowed_project (ngữ cảnh user)
   2) LLM chọn tool
   3) tool gọi mock Jira + ghi trace
-
-Sprint health (bước E):
-  get_sprint_issues → Python overdue/blocked → LLM tóm tắt từ evidence
+  4) get_sprint_issues: Python tính overdue/blocked rồi trả kèm evidence
+  5) Agents SDK trả final_output (LLM chỉ diễn đạt evidence)
 """
 import os
 from datetime import date
@@ -15,7 +14,7 @@ from datetime import date
 from agents import Agent, Runner, function_tool
 
 from app.agent import tools as jira
-from app.agent.analyze import sprint_health_evidence, summarize_sprint_health
+from app.agent.analyze import sprint_health_evidence
 from app.agent.context import set_allowed_project
 from app.agent.errors import format_tool_error, http_status_from_exc
 from app.agent.instructions import AGENT_INSTRUCTIONS
@@ -27,6 +26,9 @@ from app.agent.trace import (
     log_usage_from_agent_result,
     set_scenario_id,
 )
+
+# Ngày tham chiếu cố định để overdue deterministic (HUONG_DAN / slide W5).
+AS_OF = date(2026, 11, 18)
 
 
 @function_tool(failure_error_function=format_tool_error)
@@ -48,17 +50,30 @@ def get_project_info(project_key: ProjectKey) -> dict:
 
 
 @function_tool(failure_error_function=format_tool_error)
-def get_sprint_issues(project_key: ProjectKey, sprint_id: SprintId) -> list:
+def get_sprint_issues(project_key: ProjectKey, sprint_id: SprintId) -> dict:
     """
-    List all issues in a project sprint.
+    List sprint issues and include Python-computed overdue/blocked evidence.
 
-    Use when the user asks for sprint issues / sprint board items.
+    Use when the user asks for sprint issues, sprint board, or sprint health.
     Arguments: project_key (ALPHA|BETA|GAMMA), sprint_id (positive integer, e.g. 12).
     Do NOT use this for a single issue key — use get_issue_details instead.
+
+    Return shape:
+      issues: raw Jira issue list
+      evidence: overdue/blocked already computed in Python (as_of fixed)
+      overdue_issue_keys / blocked_issue_keys: convenience lists
+    When summarizing health, use ONLY these keys — never invent or recompute.
     """
     args = {"project_key": project_key, "sprint_id": sprint_id}
     try:
-        data = jira.get_sprint_issues(project_key, sprint_id)
+        issues = jira.get_sprint_issues(project_key, sprint_id)
+        evidence = sprint_health_evidence(issues, AS_OF)
+        data = {
+            "issues": issues,
+            "evidence": evidence,
+            "overdue_issue_keys": [r["issue_key"] for r in evidence["overdue"]],
+            "blocked_issue_keys": [r["issue_key"] for r in evidence["blocked"]],
+        }
         log_tool("get_sprint_issues", args, result=data, http_status=200)
         return data
     except Exception as e:
@@ -97,7 +112,7 @@ def build_agent() -> Agent:
 
 def run_jira_agent(message: str, allowed_project: str, scenario_id: str | None = None):
     """
-    Chạy 1 case.
+    Chạy 1 case (sync).
     Cần: mock Jira :8001 + OPENAI_API_KEY + OPENAI_MODEL trong .env
 
     Trả về: (result từ SDK, danh sách tool traces)
@@ -110,29 +125,13 @@ def run_jira_agent(message: str, allowed_project: str, scenario_id: str | None =
     return result, get_traces()
 
 
-def run_sprint_health(
-    project_key: str,
-    sprint_id: int,
-    allowed_project: str,
-    as_of: date | None = None,
-    scenario_id: str | None = None,
+async def run_jira_agent_async(
+    message: str, allowed_project: str, scenario_id: str | None = None
 ):
-    """
-    Bước E: lấy issues → Python overdue/blocked → LLM summary từ evidence.
-    Trả về: (summary, evidence, traces)
-    """
+    """Giống run_jira_agent nhưng dùng Runner.run (async). Trace theo ContextVar từng task."""
     clear_traces()
     set_scenario_id(scenario_id)
     set_allowed_project(allowed_project)
-    as_of = as_of or date(2026, 11, 18)
-    args = {"project_key": project_key, "sprint_id": sprint_id}
-    try:
-        issues = jira.get_sprint_issues(project_key, sprint_id)
-        log_tool("get_sprint_issues", args, result=issues, http_status=200)
-    except Exception as e:
-        log_tool("get_sprint_issues", args, error=str(e), http_status=http_status_from_exc(e))
-        raise
-    # Jira lỗi đã log+raise ở trên. LLM lỗi do summarize_sprint_health tự xử lý — không bọc lại.
-    evidence = sprint_health_evidence(issues, as_of)
-    summary = summarize_sprint_health(issues, as_of, evidence=evidence)
-    return summary, evidence, get_traces()
+    result = await Runner.run(build_agent(), message, max_turns=5)
+    log_usage_from_agent_result(result, model=os.environ.get("OPENAI_MODEL"))
+    return result, get_traces()
