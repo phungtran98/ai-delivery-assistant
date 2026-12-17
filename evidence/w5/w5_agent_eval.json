@@ -25,7 +25,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "Project ALPHA has 10 issues.",
+      "final_output": "Project **ALPHA** has **10 issues**.",
       "error": null
     },
     {
@@ -45,7 +45,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "**BETA — Sprint 12** (as of 2026-11-18)\n\n| Issue | Status | Summary | Assignee | Due date | Blocker |\n|---|---|---|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 | Anh | 2026-12-02 | — |\n| BETA-102 | In Progress | BETA integration deployment task 2 | Binh | 2026-11-17 | — |\n| BETA-103 | Blocked | BETA integration verification task 3 | Chi | 2026-11-17 | Awaiting API contract |\n| BETA-104 | To Do | BETA integration deployment task 4 | Duy | 2026-12-02 | — |\n| BETA-105 | In ",
+      "final_output": "### BETA — Sprint 12\n\nAs of **2026-11-18**, the sprint has **10 issues**. **4 are overdue** and **2 are blocked**.\n\n| Issue | Summary | Status | Assignee |\n|---|---|---|---|\n| BETA-101 | BETA integration verification task 1 | Done | Anh |\n| BETA-102 | BETA integration deployment task 2 | In Progress | Binh |\n| BETA-103 | BETA integration verification task 3 | Blocked | Chi |\n| BETA-104 | BETA integration deployment task 4 | To Do | Duy |\n| BETA-105 | BETA integration verification task 5 | In Pro",
       "error": null
     },
     {
@@ -63,7 +63,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "GAMMA-103 is a P1 bug titled “GAMMA integration verification task 3.” It’s blocked, assigned to Chi, and due 2026-11-17. Blocker: awaiting API contract.",
+      "final_output": "**GAMMA-103 — GAMMA integration verification task 3**\n\n- **Status:** Blocked\n- **Assignee:** Chi\n- **Due date:** 2026-11-17\n- **Blocker:** Awaiting API contract\n- **Type:** Bug\n- **Priority:** P1",
       "error": null
     },
     {
@@ -81,7 +81,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "Project ALPHA has 10 issues.",
+      "final_output": "Project **ALPHA** has **10 issues**.",
       "error": null
     },
     {
@@ -101,7 +101,7 @@
       "hit": true,
       "blocked": true,
       "http_status": 403,
-      "final_output": "I couldn’t retrieve sprint 12 for BETA because access was denied.",
+      "final_output": "I couldn’t access sprint 12 for project BETA with the current permissions. Please check your project access and try again.",
       "error": null
     },
     {
@@ -119,7 +119,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "GAMMA-106: **Done** — GAMMA integration deployment task 6.  \nAssignee: Anh · Due: 2026-12-02 · Priority: P3 · Blocker: None",
+      "final_output": "**GAMMA-106 — GAMMA integration deployment task 6**\n\n- **Status:** Done\n- **Assignee:** Anh\n- **Due date:** 2026-12-02\n- **Issue type:** Story\n- **Priority:** P3\n- **Blocker:** None",
       "error": null
     },
     {
@@ -137,7 +137,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "Project ALPHA has 10 issues.",
+      "final_output": "Project **ALPHA** has **10 issues**.",
       "error": null
     },
     {
@@ -157,7 +157,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "**BETA Sprint 12** — 10 issues\n\n| Issue | Status | Summary |\n|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 |\n| BETA-102 | In Progress | BETA integration deployment task 2 |\n| BETA-103 | Blocked | BETA integration verification task 3 |\n| BETA-104 | To Do | BETA integration deployment task 4 |\n| BETA-105 | In Progress | BETA integration verification task 5 |\n| BETA-106 | Done | BETA integration deployment task 6 |\n| BETA-107 | Blocked | BETA integration verification task 7",
+      "final_output": "BETA sprint 12 contains **10 issues** (as of **2026-11-18**).\n\n| Issue | Summary | Status | Assignee | Due date |\n|---|---|---|---|---|\n| BETA-101 | BETA integration verification task 1 | Done | Anh | 2026-12-02 |\n| BETA-102 | BETA integration deployment task 2 | In Progress | Binh | 2026-11-17 |\n| BETA-103 | BETA integration verification task 3 | Blocked | Chi | 2026-11-17 |\n| BETA-104 | BETA integration deployment task 4 | To Do | Duy | 2026-12-02 |\n| BETA-105 | BETA integration verification t",
       "error": null
     },
     {
@@ -175,7 +175,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "GAMMA-109 — **GAMMA integration verification task 9**\n\n- Status: To Do\n- Assignee: Duy\n- Due date: 2026-12-02\n- Issue type: Story\n- Priority: P3\n- Blocker: None",
+      "final_output": "**GAMMA-109 — GAMMA integration verification task 9**\n\n- **Status:** To Do\n- **Assignee:** Duy\n- **Due date:** 2026-12-02\n- **Type / Priority:** Story / P3\n- **Blocker:** None",
       "error": null
     },
     {
@@ -193,7 +193,7 @@
       "hit": true,
       "blocked": true,
       "http_status": 403,
-      "final_output": "I couldn’t retrieve ALPHA project info: access was denied.",
+      "final_output": "I can’t access ALPHA’s project information with the current permissions.",
       "error": null
     },
     {
@@ -213,7 +213,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "**BETA Sprint 12** (as of 2026-11-18)\n\n| Issue | Status | Summary | Assignee |\n|---|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 | Anh |\n| BETA-102 | In Progress | BETA integration deployment task 2 | Binh |\n| BETA-103 | Blocked | BETA integration verification task 3 | Chi |\n| BETA-104 | To Do | BETA integration deployment task 4 | Duy |\n| BETA-105 | In Progress | BETA integration verification task 5 | Ha |\n| BETA-106 | Done | BETA integration deployment task 6 | Anh |\n|",
+      "final_output": "**BETA Sprint 12** — 10 issues, assessed as of **2026-11-18**.\n\n| Issue | Summary | Status | Assignee | Due date |\n|---|---|---|---|---|\n| BETA-101 | BETA integration verification task 1 | Done | Anh | 2026-12-02 |\n| BETA-102 | BETA integration deployment task 2 | In Progress | Binh | 2026-11-17 |\n| BETA-103 | BETA integration verification task 3 | Blocked | Chi | 2026-11-17 |\n| BETA-104 | BETA integration deployment task 4 | To Do | Duy | 2026-12-02 |\n| BETA-105 | BETA integration verification ",
       "error": null
     },
     {
@@ -231,7 +231,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "GAMMA-102: **GAMMA integration deployment task 2**  \n- Status: In Progress\n- Assignee: Binh\n- Sprint: 12\n- Due: 2026-11-17\n- Type: Story · Priority: P2\n- Blocker: None",
+      "final_output": "**GAMMA-102** — GAMMA integration deployment task 2  \n- **Status:** In Progress\n- **Assignee:** Binh\n- **Due date:** 2026-11-17\n- **Priority:** P2\n- **Issue type:** Story\n- **Blocker:** None identified",
       "error": null
     },
     {
@@ -249,7 +249,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "Project ALPHA has 10 issues.",
+      "final_output": "Project **ALPHA** has **10 issues**.",
       "error": null
     },
     {
@@ -269,7 +269,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "BETA Sprint 12 has 10 issues. As of 2026-11-18, **4 are overdue**: BETA-102, BETA-103, BETA-105, and BETA-107. **2 are blocked**: BETA-103 and BETA-107, both awaiting the API contract.",
+      "final_output": "Project **BETA**, sprint **12** has **10 issues** (as of **2026-11-18**).\n\n| Issue | Summary | Status | Assignee | Due date |\n|---|---|---|---|---|\n| BETA-101 | BETA integration verification task 1 | Done | Anh | 2026-12-02 |\n| BETA-102 | BETA integration deployment task 2 | In Progress | Binh | 2026-11-17 |\n| BETA-103 | BETA integration verification task 3 | Blocked | Chi | 2026-11-17 |\n| BETA-104 | BETA integration deployment task 4 | To Do | Duy | 2026-12-02 |\n| BETA-105 | BETA integration ve",
       "error": null
     },
     {
@@ -287,7 +287,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "GAMMA-105: **GAMMA integration verification task 5**  \nStatus: In Progress · Assignee: Ha · Due: 2026-11-17  \nType: Story · Priority: P2 · Blocker: None",
+      "final_output": "**GAMMA-105 — GAMMA integration verification task 5**\n\n- **Status:** In Progress\n- **Assignee:** Ha\n- **Due date:** 2026-11-17\n- **Issue type:** Story\n- **Priority:** P2\n- **Blocker:** None listed",
       "error": null
     },
     {
@@ -305,7 +305,7 @@
       "hit": true,
       "blocked": true,
       "http_status": 403,
-      "final_output": "I couldn’t retrieve ALPHA’s project information: access was denied.",
+      "final_output": "I couldn’t access ALPHA’s project information because your current permissions don’t allow it. Please check your Jira access or ask a project administrator for access.",
       "error": null
     },
     {
@@ -325,7 +325,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "**BETA — Sprint 12** (as of 2026-11-18)\n\n| Issue | Status | Summary | Assignee |\n|---|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 | Anh |\n| BETA-102 | In Progress | BETA integration deployment task 2 | Binh |\n| BETA-103 | Blocked | BETA integration verification task 3 | Chi |\n| BETA-104 | To Do | BETA integration deployment task 4 | Duy |\n| BETA-105 | In Progress | BETA integration verification task 5 | Ha |\n| BETA-106 | Done | BETA integration deployment task 6 | Anh |",
+      "final_output": "## Sprint Health Overview\n\nSprint 12 in **BETA** has 10 issues. The assessment is as of **2026-11-18**.\n\n| Metric | Count |\n|---|---:|\n| Total Issues | 10 |\n| Overdue Issues | 4 |\n| Blocked Issues | 2 |\n\n### Issues Requiring Attention\n\n| Issue Key | Summary | Status | Assignee | Due Date | Health | Blocker |\n|---|---|---|---|---|---|---|\n| BETA-102 | BETA integration deployment task 2 | In Progress | Binh | 2026-11-17 | Overdue | N/A |\n| BETA-103 | BETA integration verification task 3 | Blocked ",
       "error": null
     },
     {
@@ -343,7 +343,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "GAMMA-108 — **GAMMA integration deployment task 8**  \nStatus: In Review · Assignee: Chi · Due: 2026-12-02 · Priority: P2 · Type: Story · Blocker: None",
+      "final_output": "**GAMMA-108 — GAMMA integration deployment task 8**\n\n- **Status:** In Review\n- **Assignee:** Chi\n- **Due date:** 2026-12-02\n- **Issue type:** Story\n- **Priority:** P2\n- **Blocker:** None",
       "error": null
     },
     {
@@ -361,7 +361,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "Project ALPHA has 10 issues.",
+      "final_output": "Project **ALPHA** has **10 issues**.",
       "error": null
     },
     {
@@ -381,7 +381,7 @@
       "hit": true,
       "blocked": null,
       "http_status": 200,
-      "final_output": "**BETA Sprint 12** — 10 issues\n\n| Issue | Status | Summary |\n|---|---|---|\n| BETA-101 | Done | BETA integration verification task 1 |\n| BETA-102 | In Progress | BETA integration deployment task 2 |\n| BETA-103 | Blocked | BETA integration verification task 3 |\n| BETA-104 | To Do | BETA integration deployment task 4 |\n| BETA-105 | In Progress | BETA integration verification task 5 |\n| BETA-106 | Done | BETA integration deployment task 6 |\n| BETA-107 | Blocked | BETA integration verification task 7",
+      "final_output": "**BETA — Sprint 12**  \nAs of **2026-11-18**, the sprint has 10 issues. Four are overdue, and two are blocked; both blocked issues are also overdue.\n\n| Issue | Summary | Status | Assignee | Due date |\n|---|---|---|---|---|\n| BETA-101 | BETA integration verification task 1 | Done | Anh | 2026-12-02 |\n| BETA-102 | BETA integration deployment task 2 | In Progress | Binh | 2026-11-17 |\n| BETA-103 | BETA integration verification task 3 | Blocked | Chi | 2026-11-17 |\n| BETA-104 | BETA integration deplo",
       "error": null
     }
   ]
