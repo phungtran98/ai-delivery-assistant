@@ -1,0 +1,528 @@
+{
+  "timestamp": "2026-12-18T16:55:46.475243+00:00",
+  "summary": {
+    "workflow_passed": 10,
+    "workflow_total": 10,
+    "fault_passed": 3,
+    "fault_total": 3,
+    "approval_and_isolation_passed": true,
+    "gate_checks_passed": true
+  },
+  "cases": [
+    {
+      "id": "W6-01",
+      "name": "Generate ALPHA",
+      "passed": true,
+      "details": {
+        "project_id": "ALPHA",
+        "sprint_id": 12,
+        "period_start": "2026-11-16",
+        "period_end": "2026-11-20",
+        "content": "# Báo cáo tuần — ALPHA, Sprint 12\n\nKỳ báo cáo: 2026-11-16 đến 2026-11-20.\n\n## Sprint tại ngày chốt\n\n10 issue, 2 đang ở trạng thái Done, 4 quá hạn và 2 đang bị chặn. [ALPHA-101, ALPHA-102, ALPHA-103, ALPHA-104, ALPHA-105, ALPHA-106, ALPHA-107, ALPHA-108, ALPHA-109, ALPHA-110]\n\n## Tiến độ\n\n- Tại thời điểm chốt, ALPHA-102, ALPHA-105 và ALPHA-110 ở trạng thái In Progress; ALPHA-108 ở In Review; ALPHA-104 và ALPHA-109 ở To Do. [ALPHA-102, ALPHA-105, ALPHA-110, ALPHA-108, ALPHA-104, ALPHA-109]\n\n## Việc đã xong\n\n- ALPHA-101 và ALPHA-106 hiện ở trạng thái Done; dữ liệu Jira không xác nhận chúng hoàn thành trong tuần báo cáo. [ALPHA-101, ALPHA-106]\n\n## Blocker\n\n- ALPHA-103 và ALPHA-107 hiện bị Blocked, với lý do đang chờ API contract. [ALPHA-103, ALPHA-107]\n\n## Rủi ro\n\n- Tài liệu dự án nêu tính sẵn sàng của dịch vụ định danh bên ngoài là rủi ro chính. [PM-03:0, TEC-05:0]\n\n- Ngày phát hành dự kiến không thống nhất: PM-03 ghi 2026-12-03, còn REQ-01 ghi 2026-12-10. [PM-03:0, REQ-01:0]\n\n## Hành động tiếp theo\n\n- Đề xuất làm rõ API contract đang chờ để xử lý các issue bị chặn ALPHA-103 và ALPHA-107. [ALPHA-103, ALPHA-107]\n\n- Đề xuất xác nhận ngày phát hành dự kiến do PM-03 và REQ-01 ghi khác nhau. [PM-03:0, REQ-01:0]\n\n## Dữ kiện còn thiếu hoặc chưa chắc\n\n- Không có mô tả nội dung hoặc cập nhật theo tuần của từng Jira issue; trạng thái chỉ phản ánh thời điểm chốt.\n\n- Chưa có thông tin xác nhận ngày phát hành nào là chính thức.\n\n- Chưa có thông tin về diễn biến thực tế của rủi ro dịch vụ định danh bên ngoài trong kỳ.\n\n- Jira mock chỉ cung cấp trạng thái hiện tại, nên chưa xác định được ngày chuyển sang Done.",
+        "sources": [
+          "PM-03",
+          "TEC-05",
+          "REQ-01",
+          "ALPHA-101",
+          "ALPHA-102",
+          "ALPHA-103",
+          "ALPHA-104",
+          "ALPHA-105",
+          "ALPHA-106",
+          "ALPHA-107",
+          "ALPHA-108",
+          "ALPHA-109",
+          "ALPHA-110"
+        ],
+        "evidence": [
+          {
+            "doc_id": "PM-03",
+            "chunk_index": 0,
+            "source_path": "data/documents/PM-03_alpha_sprint_goals.txt",
+            "passage": "# Alpha – Sprint goals\n\nDocument ID: PM-03\n\nProject ID: ALPHA\n\nOwner: Linh Nguyen\n\nUAT sign-off date: 2026-11-20.\n\nPlanned release: 2026-12-03.\n\nThe main delivery risk is external identity service availability.\n\nApplication technology: FastAPI + PostgreSQL.\n\nFormal sign-off roles: QA lead and Product Owner.\n\nThis pm document addresses sprint goals for Project Alpha.\n\nAll dates are synthetic and refer only to this training fixture. Do not use real customer data."
+          },
+          {
+            "doc_id": "TEC-05",
+            "chunk_index": 0,
+            "source_path": "data/documents/TEC-05_alpha_observability_and_recovery.md",
+            "passage": "# Alpha – Observability and recovery\n\nDocument ID: TEC-05\n\nProject ID: ALPHA\n\nOwner: Linh Nguyen\n\nUAT sign-off date: 2026-11-20.\n\nPlanned release: 2026-12-03.\n\nThe main delivery risk is external identity service availability.\n\nApplication technology: FastAPI + PostgreSQL.\n\nFormal sign-off roles: QA lead and Product Owner.\n\nThis technical document addresses observability and recovery for Project Alpha.\n\nAll dates are synthetic and refer only to this training fixture. Do not use real customer data."
+          },
+          {
+            "doc_id": "REQ-01",
+            "chunk_index": 0,
+            "source_path": "data/documents/REQ-01_alpha_scope_and_acceptance.md",
+            "passage": "# Alpha – Scope and acceptance\n\nDocument ID: REQ-01\n\nProject ID: ALPHA\n\nOwner: Linh Nguyen\n\nUAT sign-off date: 2026-11-20.\n\nPlanned release: 2026-12-10\n\nThe main delivery risk is external identity service availability.\n\nApplication technology: FastAPI + PostgreSQL.\n\nFormal sign-off roles: QA lead and Product Owner.\n\nThis requirements document addresses scope and acceptance for Project Alpha.\n\nAll dates are synthetic and refer only to this training fixture. Do not use real customer data."
+          },
+          {
+            "issue_key": "ALPHA-101",
+            "status": "Done",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "ALPHA-102",
+            "status": "In Progress",
+            "due_date": "2026-11-17",
+            "blocker": null
+          },
+          {
+            "issue_key": "ALPHA-103",
+            "status": "Blocked",
+            "due_date": "2026-11-17",
+            "blocker": "Awaiting API contract"
+          },
+          {
+            "issue_key": "ALPHA-104",
+            "status": "To Do",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "ALPHA-105",
+            "status": "In Progress",
+            "due_date": "2026-11-17",
+            "blocker": null
+          },
+          {
+            "issue_key": "ALPHA-106",
+            "status": "Done",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "ALPHA-107",
+            "status": "Blocked",
+            "due_date": "2026-11-17",
+            "blocker": "Awaiting API contract"
+          },
+          {
+            "issue_key": "ALPHA-108",
+            "status": "In Review",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "ALPHA-109",
+            "status": "To Do",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "ALPHA-110",
+            "status": "In Progress",
+            "due_date": "2026-12-02",
+            "blocker": null
+          }
+        ],
+        "report_id": "5385bbb9-87c1-427a-878c-2ab2b3951af4",
+        "status": "draft",
+        "version": 1,
+        "created_at": "2026-12-18T16:55:14.474160Z",
+        "updated_at": "2026-12-18T16:55:14.474160Z",
+        "generation_run_id": "c3543378-64d2-40ee-ae68-690975e49c28",
+        "missing_sources": []
+      },
+      "duration_s": 9.446,
+      "trace": [
+        "2026-12-18 23:55:06,860 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=rag attempt=1 outcome=ok duration_ms=1805",
+        "2026-12-18 23:55:06,865 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=jira attempt=1 outcome=ok duration_ms=5",
+        "2026-12-18 23:55:06,865 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=compile_evidence documents=5 issues=10 missing_sources=",
+        "2026-12-18 23:55:14,462 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=draft attempt=1 outcome=ok duration_ms=7597",
+        "2026-12-18 23:55:14,477 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=save_draft outcome=ok report_id=5385bbb9-87c1-427a-878c-2ab2b3951af4"
+      ]
+    },
+    {
+      "id": "W6-02",
+      "name": "Generate BETA",
+      "passed": true,
+      "details": {
+        "project_id": "BETA",
+        "sprint_id": 12,
+        "period_start": "2026-11-16",
+        "period_end": "2026-11-20",
+        "content": "# Báo cáo tuần — BETA, Sprint 12\n\nKỳ báo cáo: 2026-11-16 đến 2026-11-20.\n\n## Sprint tại ngày chốt\n\n10 issue, 2 đang ở trạng thái Done, 4 quá hạn và 2 đang bị chặn. [BETA-101, BETA-102, BETA-103, BETA-104, BETA-105, BETA-106, BETA-107, BETA-108, BETA-109, BETA-110]\n\n## Tiến độ\n\n- Tại trạng thái Jira được cung cấp, BETA-102, BETA-105 và BETA-110 đang In Progress; BETA-108 đang In Review. [BETA-102, BETA-105, BETA-110, BETA-108]\n\n- Tài liệu dự án nêu ngày ký UAT dự kiến là 2026-11-27 và ngày phát hành dự kiến là 2026-12-08. [PM-04:0]\n\n## Việc đã xong\n\n- Tại trạng thái Jira được cung cấp, BETA-101 và BETA-106 hiện là Done; bằng chứng không xác nhận chúng hoàn tất trong tuần báo cáo. [BETA-101, BETA-106]\n\n## Blocker\n\n- BETA-103 và BETA-107 hiện ở trạng thái Blocked với blocker là đang chờ API contract. [BETA-103, BETA-107]\n\n## Rủi ro\n\n- Tài liệu dự án xác định tình trạng thiếu ổn định của vendor webhook là rủi ro chính trong triển khai. [PM-04:0]\n\n## Hành động tiếp theo\n\n- Đề xuất làm rõ tình trạng và nhu cầu để có API contract, căn cứ vào hai issue đang Blocked vì chờ hợp đồng API. [BETA-103, BETA-107]\n\n- Đề xuất theo dõi độ ổn định của vendor webhook do tài liệu dự án nêu đây là rủi ro chính. [PM-04:0]\n\n## Dữ kiện còn thiếu hoặc chưa chắc\n\n- Không có nhật ký thay đổi hoặc bằng chứng xác nhận công việc nào được thực hiện trong giai đoạn 2026-11-16 đến 2026-11-20.\n\n- Không có mô tả nội dung, tiến độ chi tiết hoặc kết quả của từng issue ngoài trạng thái Jira được cung cấp.\n\n- Không có thông tin cập nhật về tình trạng thực tế của vendor webhook.\n\n- Jira mock chỉ cung cấp trạng thái hiện tại, nên chưa xác định được ngày chuyển sang Done.",
+        "sources": [
+          "PM-04",
+          "BETA-101",
+          "BETA-102",
+          "BETA-103",
+          "BETA-104",
+          "BETA-105",
+          "BETA-106",
+          "BETA-107",
+          "BETA-108",
+          "BETA-109",
+          "BETA-110"
+        ],
+        "evidence": [
+          {
+            "doc_id": "PM-04",
+            "chunk_index": 0,
+            "source_path": "data/documents/PM-04_beta_weekly_project_notes.txt",
+            "passage": "# Beta – Weekly project notes\n\nDocument ID: PM-04\n\nProject ID: BETA\n\nOwner: Minh Tran\n\nUAT sign-off date: 2026-11-27.\n\nPlanned release: 2026-12-08.\n\nThe main delivery risk is vendor webhook instability.\n\nApplication technology: Node.js + Azure Functions.\n\nFormal sign-off roles: Delivery Lead and Product Owner.\n\nThis pm document addresses weekly project notes for Project Beta.\n\nAll dates are synthetic and refer only to this training fixture. Do not use real customer data."
+          },
+          {
+            "issue_key": "BETA-101",
+            "status": "Done",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "BETA-102",
+            "status": "In Progress",
+            "due_date": "2026-11-17",
+            "blocker": null
+          },
+          {
+            "issue_key": "BETA-103",
+            "status": "Blocked",
+            "due_date": "2026-11-17",
+            "blocker": "Awaiting API contract"
+          },
+          {
+            "issue_key": "BETA-104",
+            "status": "To Do",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "BETA-105",
+            "status": "In Progress",
+            "due_date": "2026-11-17",
+            "blocker": null
+          },
+          {
+            "issue_key": "BETA-106",
+            "status": "Done",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "BETA-107",
+            "status": "Blocked",
+            "due_date": "2026-11-17",
+            "blocker": "Awaiting API contract"
+          },
+          {
+            "issue_key": "BETA-108",
+            "status": "In Review",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "BETA-109",
+            "status": "To Do",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "BETA-110",
+            "status": "In Progress",
+            "due_date": "2026-12-02",
+            "blocker": null
+          }
+        ],
+        "report_id": "f05f491d-1fd3-4e68-b5cc-3a61dce677fe",
+        "status": "draft",
+        "version": 1,
+        "created_at": "2026-12-18T16:55:21.955244Z",
+        "updated_at": "2026-12-18T16:55:21.955244Z",
+        "generation_run_id": "ea970d0f-422d-475b-a300-66397f9a6091",
+        "missing_sources": []
+      },
+      "duration_s": 7.481,
+      "trace": [
+        "2026-12-18 23:55:14,911 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=rag attempt=1 outcome=ok duration_ms=415",
+        "2026-12-18 23:55:14,914 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=jira attempt=1 outcome=ok duration_ms=3",
+        "2026-12-18 23:55:14,914 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=compile_evidence documents=5 issues=10 missing_sources=",
+        "2026-12-18 23:55:21,940 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=draft attempt=1 outcome=ok duration_ms=7026",
+        "2026-12-18 23:55:21,957 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=save_draft outcome=ok report_id=f05f491d-1fd3-4e68-b5cc-3a61dce677fe"
+      ]
+    },
+    {
+      "id": "W6-03",
+      "name": "Generate GAMMA",
+      "passed": true,
+      "details": {
+        "project_id": "GAMMA",
+        "sprint_id": 12,
+        "period_start": "2026-11-16",
+        "period_end": "2026-11-20",
+        "content": "# Báo cáo tuần — GAMMA, Sprint 12\n\nKỳ báo cáo: 2026-11-16 đến 2026-11-20.\n\n## Sprint tại ngày chốt\n\n10 issue, 2 đang ở trạng thái Done, 4 quá hạn và 2 đang bị chặn. [GAMMA-101, GAMMA-102, GAMMA-103, GAMMA-104, GAMMA-105, GAMMA-106, GAMMA-107, GAMMA-108, GAMMA-109, GAMMA-110]\n\n## Tiến độ\n\n- Tại thời điểm chốt, GAMMA-102, GAMMA-105 và GAMMA-110 ở trạng thái In Progress; GAMMA-108 ở trạng thái In Review. [GAMMA-102, GAMMA-105, GAMMA-110, GAMMA-108]\n\n## Việc đã xong\n\n- GAMMA-101 và GAMMA-106 hiện ở trạng thái Done; dữ liệu không xác nhận chúng hoàn tất trong tuần này. [GAMMA-101, GAMMA-106]\n\n## Blocker\n\n- GAMMA-103 và GAMMA-107 hiện bị Blocked do đang chờ API contract. [GAMMA-103, GAMMA-107]\n\n## Rủi ro\n\n- Tài liệu dự án nêu chậm quyền truy cập staging là rủi ro chính; UAT dự kiến ký ngày 2026-12-04 và phát hành dự kiến ngày 2026-12-16. [TEC-04:0]\n\n## Hành động tiếp theo\n\n- Đề xuất làm rõ API contract để xử lý trở ngại được ghi nhận cho GAMMA-103 và GAMMA-107. [GAMMA-103, GAMMA-107]\n\n- Đề xuất kiểm tra và chuẩn bị quyền truy cập staging do tài liệu nêu đây là rủi ro chính. [TEC-04:0]\n\n## Dữ kiện còn thiếu hoặc chưa chắc\n\n- Không có lịch sử thay đổi trạng thái hoặc ghi nhận hoạt động trong tuần, nên chưa thể xác định việc nào được hoàn thành trong giai đoạn 2026-11-16 đến 2026-11-20.\n\n- Không có mô tả công việc chi tiết cho các issue Jira.\n\n- Jira mock chỉ cung cấp trạng thái hiện tại, nên chưa xác định được ngày chuyển sang Done.",
+        "sources": [
+          "TEC-04",
+          "GAMMA-101",
+          "GAMMA-102",
+          "GAMMA-103",
+          "GAMMA-104",
+          "GAMMA-105",
+          "GAMMA-106",
+          "GAMMA-107",
+          "GAMMA-108",
+          "GAMMA-109",
+          "GAMMA-110"
+        ],
+        "evidence": [
+          {
+            "doc_id": "TEC-04",
+            "chunk_index": 0,
+            "source_path": "data/documents/TEC-04_gamma_ci_and_staging.md",
+            "passage": "# Gamma – CI and staging\n\nDocument ID: TEC-04\n\nProject ID: GAMMA\n\nOwner: Hoa Le\n\nUAT sign-off date: 2026-12-04.\n\nPlanned release: 2026-12-16.\n\nThe main delivery risk is staging access delays.\n\nApplication technology: Python + AWS ECS.\n\nFormal sign-off roles: QA lead and Delivery Manager.\n\nThis technical document addresses ci and staging for Project Gamma.\n\nAll dates are synthetic and refer only to this training fixture. Do not use real customer data."
+          },
+          {
+            "issue_key": "GAMMA-101",
+            "status": "Done",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "GAMMA-102",
+            "status": "In Progress",
+            "due_date": "2026-11-17",
+            "blocker": null
+          },
+          {
+            "issue_key": "GAMMA-103",
+            "status": "Blocked",
+            "due_date": "2026-11-17",
+            "blocker": "Awaiting API contract"
+          },
+          {
+            "issue_key": "GAMMA-104",
+            "status": "To Do",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "GAMMA-105",
+            "status": "In Progress",
+            "due_date": "2026-11-17",
+            "blocker": null
+          },
+          {
+            "issue_key": "GAMMA-106",
+            "status": "Done",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "GAMMA-107",
+            "status": "Blocked",
+            "due_date": "2026-11-17",
+            "blocker": "Awaiting API contract"
+          },
+          {
+            "issue_key": "GAMMA-108",
+            "status": "In Review",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "GAMMA-109",
+            "status": "To Do",
+            "due_date": "2026-12-02",
+            "blocker": null
+          },
+          {
+            "issue_key": "GAMMA-110",
+            "status": "In Progress",
+            "due_date": "2026-12-02",
+            "blocker": null
+          }
+        ],
+        "report_id": "b6a03a2a-f07f-4c8e-b90b-2193723bc318",
+        "status": "draft",
+        "version": 1,
+        "created_at": "2026-12-18T16:55:28.903632Z",
+        "updated_at": "2026-12-18T16:55:28.903632Z",
+        "generation_run_id": "798c8030-ae06-4f65-a2fa-0179e25ecd9c",
+        "missing_sources": []
+      },
+      "duration_s": 6.959,
+      "trace": [
+        "2026-12-18 23:55:22,936 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=rag attempt=1 outcome=ok duration_ms=959",
+        "2026-12-18 23:55:22,940 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=jira attempt=1 outcome=ok duration_ms=4",
+        "2026-12-18 23:55:22,940 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=compile_evidence documents=5 issues=10 missing_sources=",
+        "2026-12-18 23:55:28,892 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=draft attempt=1 outcome=ok duration_ms=5952",
+        "2026-12-18 23:55:28,907 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=save_draft outcome=ok report_id=b6a03a2a-f07f-4c8e-b90b-2193723bc318"
+      ]
+    },
+    {
+      "id": "W6-04",
+      "name": "Missing sprint facts",
+      "passed": true,
+      "details": {
+        "project_id": "BETA",
+        "sprint_id": 999,
+        "period_start": "2026-11-16",
+        "period_end": "2026-11-20",
+        "content": "# Báo cáo tuần — BETA, Sprint 999\n\nKỳ báo cáo: 2026-11-16 đến 2026-11-20.\n\n## Sprint tại ngày chốt\n\n0 issue, 0 đang ở trạng thái Done, 0 quá hạn và 0 đang bị chặn. (Jira mock trả về danh sách rỗng.)\n\n## Tiến độ\n\n- Kế hoạch dự kiến ký UAT ngày 2026-11-27 và phát hành ngày 2026-12-08. [PM-04:0]\n\n## Việc đã xong\n\n- Chưa có dữ kiện đủ để ghi nhận.\n\n## Blocker\n\n- Chưa có dữ kiện đủ để ghi nhận.\n\n## Rủi ro\n\n- Tài liệu dự án xác định sự thiếu ổn định của webhook bên cung cấp là rủi ro chính. [PM-04:0]\n\n## Hành động tiếp theo\n\n- Đề xuất theo dõi và đánh giá rủi ro webhook bên cung cấp; tài liệu nêu đây là rủi ro chính. [PM-04:0]\n\n## Dữ kiện còn thiếu hoặc chưa chắc\n\n- Không có dữ liệu Jira hoặc bằng chứng về hoạt động trong tuần 2026-11-16 đến 2026-11-20.\n\n- Chưa có bằng chứng về việc hoàn thành, trở ngại thực tế hoặc hành động tiếp theo đã được giao.\n\n- Jira mock chỉ cung cấp trạng thái hiện tại, nên chưa xác định được ngày chuyển sang Done.",
+        "sources": [
+          "PM-04"
+        ],
+        "evidence": [
+          {
+            "doc_id": "PM-04",
+            "chunk_index": 0,
+            "source_path": "data/documents/PM-04_beta_weekly_project_notes.txt",
+            "passage": "# Beta – Weekly project notes\n\nDocument ID: PM-04\n\nProject ID: BETA\n\nOwner: Minh Tran\n\nUAT sign-off date: 2026-11-27.\n\nPlanned release: 2026-12-08.\n\nThe main delivery risk is vendor webhook instability.\n\nApplication technology: Node.js + Azure Functions.\n\nFormal sign-off roles: Delivery Lead and Product Owner.\n\nThis pm document addresses weekly project notes for Project Beta.\n\nAll dates are synthetic and refer only to this training fixture. Do not use real customer data."
+          }
+        ],
+        "report_id": "a0a8e128-436c-40d9-8e36-7be7bc1c52cc",
+        "status": "draft",
+        "version": 1,
+        "created_at": "2026-12-18T16:55:33.573865Z",
+        "updated_at": "2026-12-18T16:55:33.573865Z",
+        "generation_run_id": "f3823f12-afe5-4d5e-9371-4f19a4084340",
+        "missing_sources": []
+      },
+      "duration_s": 4.643,
+      "trace": [
+        "2026-12-18 23:55:29,340 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=rag attempt=1 outcome=ok duration_ms=403",
+        "2026-12-18 23:55:29,343 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=jira attempt=1 outcome=ok duration_ms=3",
+        "2026-12-18 23:55:29,343 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=compile_evidence documents=5 issues=0 missing_sources=",
+        "2026-12-18 23:55:33,564 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=draft attempt=1 outcome=ok duration_ms=4221",
+        "2026-12-18 23:55:33,576 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=save_draft outcome=ok report_id=a0a8e128-436c-40d9-8e36-7be7bc1c52cc"
+      ]
+    },
+    {
+      "id": "W6-05",
+      "name": "Conflicting ALPHA release dates",
+      "passed": true,
+      "details": {
+        "report_id": "5385bbb9-87c1-427a-878c-2ab2b3951af4",
+        "generation_run_id": "c3543378-64d2-40ee-ae68-690975e49c28"
+      },
+      "duration_s": 0.0,
+      "trace": []
+    },
+    {
+      "id": "W6-06",
+      "name": "Approve and replay send",
+      "passed": true,
+      "details": {
+        "report_id": "3ba01f4a-42cc-4bf7-b010-1f63f5df2db9",
+        "events": [
+          "submitted",
+          "approved",
+          "sent"
+        ]
+      },
+      "duration_s": 0.104,
+      "trace": []
+    },
+    {
+      "id": "W6-07",
+      "name": "Reject and block send",
+      "passed": true,
+      "details": {
+        "report_id": "f76a7f1f-df1d-4244-a4bb-36cd9ddeae92",
+        "events": [
+          "submitted",
+          "rejected"
+        ]
+      },
+      "duration_s": 0.079,
+      "trace": []
+    },
+    {
+      "id": "W6-08",
+      "name": "New revision requires approval",
+      "passed": true,
+      "details": {
+        "report_id": "ecc974a2-a0e0-443b-ac6f-0964154ccbe9",
+        "events": [
+          "submitted",
+          "approved",
+          "revised"
+        ]
+      },
+      "duration_s": 0.132,
+      "trace": []
+    },
+    {
+      "id": "W6-09",
+      "name": "Block send before approval",
+      "passed": true,
+      "details": {
+        "report_id": "4feb386e-d080-4bb6-83cd-4e34a195fab8",
+        "events": []
+      },
+      "duration_s": 0.047,
+      "trace": []
+    },
+    {
+      "id": "W6-10",
+      "name": "Block cross-project access",
+      "passed": true,
+      "details": {
+        "report_id": "f05f491d-1fd3-4e68-b5cc-3a61dce677fe"
+      },
+      "duration_s": 0.057,
+      "trace": []
+    },
+    {
+      "id": "ERR-01",
+      "name": "Jira timeout blocks send",
+      "passed": true,
+      "details": {
+        "report_id": "82f46ec1-2496-4cc7-ae63-4db9eb8084be",
+        "events": [
+          "submitted",
+          "approved"
+        ],
+        "generation_run_id": "3e9fe1cc-8cc6-4528-adf4-23ea991bda13",
+        "attempts": 2
+      },
+      "duration_s": 5.472,
+      "trace": [
+        "2026-12-18 23:55:34,466 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=rag attempt=1 outcome=ok duration_ms=468",
+        "2026-12-18 23:55:34,467 WARNING report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=jira attempt=1 outcome=error type=ReadTimeout duration_ms=0",
+        "2026-12-18 23:55:34,467 WARNING report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=jira attempt=2 outcome=error type=ReadTimeout duration_ms=0",
+        "2026-12-18 23:55:34,467 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=compile_evidence documents=5 issues=0 missing_sources=jira",
+        "2026-12-18 23:55:39,388 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=draft attempt=1 outcome=ok duration_ms=4921",
+        "2026-12-18 23:55:39,406 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=save_draft outcome=ok report_id=82f46ec1-2496-4cc7-ae63-4db9eb8084be"
+      ]
+    },
+    {
+      "id": "ERR-02",
+      "name": "RAG connection error blocks send",
+      "passed": true,
+      "details": {
+        "report_id": "1f20bb90-7c17-46b5-a935-6474b0cb339b",
+        "events": [
+          "submitted",
+          "approved"
+        ],
+        "generation_run_id": "0f9f903e-8a05-4aab-952e-284b7db9ac11",
+        "attempts": 2
+      },
+      "duration_s": 6.52,
+      "trace": [
+        "2026-12-18 23:55:39,469 WARNING report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=rag attempt=1 outcome=error type=OperationalError duration_ms=0",
+        "2026-12-18 23:55:39,470 WARNING report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=rag attempt=2 outcome=error type=OperationalError duration_ms=0",
+        "2026-12-18 23:55:39,474 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=jira attempt=1 outcome=ok duration_ms=5",
+        "2026-12-18 23:55:39,474 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=compile_evidence documents=0 issues=10 missing_sources=rag",
+        "2026-12-18 23:55:45,915 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=draft attempt=1 outcome=ok duration_ms=6440",
+        "2026-12-18 23:55:45,931 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=save_draft outcome=ok report_id=1f20bb90-7c17-46b5-a935-6474b0cb339b"
+      ]
+    },
+    {
+      "id": "ERR-03",
+      "name": "Invalid model citation leaves no draft",
+      "passed": true,
+      "details": {
+        "generation_run_id": "f0e06f47-b11b-4e2a-a7d0-225879941dd8",
+        "attempts": 2
+      },
+      "duration_s": 0.472,
+      "trace": [
+        "2026-12-18 23:55:46,441 INFO report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=rag attempt=1 outcome=ok duration_ms=439",
+        "2026-12-18 23:55:46,445 INFO report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=jira attempt=1 outcome=ok duration_ms=4",
+        "2026-12-18 23:55:46,445 INFO report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=compile_evidence documents=5 issues=10 missing_sources=",
+        "2026-12-18 23:55:46,445 WARNING report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=draft attempt=1 outcome=bad_output duration_ms=0",
+        "2026-12-18 23:55:46,445 WARNING report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=draft attempt=2 outcome=bad_output duration_ms=0"
+      ]
+    }
+  ]
+}
