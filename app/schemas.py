@@ -185,7 +185,7 @@ class ReportVersion(BaseModel):
 class ReportEvent(BaseModel):
     event_id: UUID
     version: int
-    action: Literal["revised", "submitted", "approved", "rejected", "sent"]
+    action: Literal["created", "revised", "submitted", "approved", "rejected", "sent", "deleted"]
     actor_id: str
     occurred_at: datetime
     reason: str | None

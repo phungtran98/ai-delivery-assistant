@@ -160,10 +160,15 @@ changing the embedding model.
 
 ### W6 report drafts
 
-Run `python app/rag/init_db.py` to add the `reports` table to the existing database, then
+Run `python -m app.report_auth` and `python app/rag/init_db.py`, then
 start the API with `uvicorn app.main:app --env-file .env --port 8000`.
-In Swagger at `http://127.0.0.1:8000/docs`, open **Reports** and use
-`X-Allowed-Project: ALPHA` for both requests.
+All **Reports** endpoints use a local demo Bearer token. In Swagger at
+`http://127.0.0.1:8000/docs`, use **Authorize** with the ALPHA demo member token.
+Generate the token locally and keep it out of evidence and logs.
+
+```bash
+python -c 'from dotenv import load_dotenv; from app.report_auth import ReportActor, demo_token; load_dotenv(".env"); print(demo_token(ReportActor("ALPHA", "member")))'
+```
 
 `POST /reports` saves a supplied draft and returns its ID with HTTP 201.
 
@@ -173,14 +178,14 @@ In Swagger at `http://127.0.0.1:8000/docs`, open **Reports** and use
   "sprint_id": 12,
   "period_start": "2026-12-14",
   "period_end": "2026-12-18",
-  "content": "Bản nháp mẫu W6. Theo REQ-01, ngày release dự kiến là 2026-12-10.",
+  "content": "Bản nháp mẫu W6. Ngày release dự kiến là 2026-12-03 [REQ-01:0].",
   "sources": ["REQ-01"],
   "evidence": [
     {
       "doc_id": "REQ-01",
       "chunk_index": 0,
       "source_path": "data/documents/REQ-01_alpha_scope_and_acceptance.md",
-      "passage": "Planned release: 2026-12-10"
+      "passage": "Planned release: 2026-12-03."
     }
   ]
 }
@@ -192,7 +197,7 @@ The response includes the stored `evidence` and `updated_at`. New drafts start w
 
 To generate a draft from project data, start Mock Jira with
 `uvicorn app.mock_jira:app --port 8001` and call `POST /reports/generate` in **Reports**.
-For the example below set `X-Allowed-Project: BETA`.
+For the example below, authorize using the BETA demo member identity.
 
 ```json
 {
@@ -205,7 +210,7 @@ For the example below set `X-Allowed-Project: BETA`.
 
 The generator reads scoped pgvector chunks and sprint issues, calculates sprint metrics,
 and saves a draft with its cited `evidence`, `generation_run_id` and `missing_sources`.
-Use `GET /reports/{report_id}` to read the draft again with the same project header.
+Use `GET /reports/{report_id}` to read the draft again with the same demo identity.
 Use the run ID to filter the FastAPI log. The report model uses `W6_MODEL` if set,
 then `W4_MODEL`, `W2_MODEL` or `OPENAI_MODEL`.
 
@@ -222,9 +227,11 @@ same project, inspect the current version and its evidence, and approve or rejec
 **Review history** shows the account, version, decision and timestamp.
 Use these selectable demo identities in the local training environment.
 
-Run `python scripts/evaluate_w6.py` to replay the ten workflow checks and three
-fault cases in a temporary PostgreSQL schema. The [W6 evaluation](evidence/w6/W6_EVAL.md)
-links to the recorded results and trace.
+Run `python scripts/evaluate_w6.py` to index the current fixture documents in a
+temporary PostgreSQL schema and replay ten workflow checks and three fault cases.
+The conflict case supplies its own two source snippets. Use `--output-dir` to keep
+the recorded evidence while checking a new run. See the [W6 evaluation](evidence/w6/W6_EVAL.md)
+and [demo walkthrough](evidence/w6/w6_walkthrough.md).
 
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)

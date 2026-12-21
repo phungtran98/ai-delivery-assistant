@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app import report_workflow as workflow, reports
 from app.agent.context import get_allowed_project
 from app.main import app
+from app.report_auth import ReportActor, demo_token
 from app.schemas import ReportResponse, ReportSections
 
 client = TestClient(app)
@@ -16,7 +17,8 @@ SCOPE = {
     "project_id": "ALPHA", "sprint_id": 12,
     "period_start": "2026-12-14", "period_end": "2026-12-18",
 }
-ALPHA = {"X-Allowed-Project": "ALPHA"}
+def headers(project="ALPHA"):
+    return {"Authorization": f"Bearer {demo_token(ReportActor(project, 'member'))}"}
 DOC = {
     "doc_id": "REQ-01", "project_id": "ALPHA", "chunk_index": 0,
     "source_path": "data/documents/REQ-01_alpha_scope_and_acceptance.md",
@@ -30,6 +32,7 @@ ISSUE = {
 
 @pytest.fixture
 def workflow_io(monkeypatch):
+    monkeypatch.setenv("W6_REPORT_DEMO_SECRET", "w6-unit-test")
     def search(query, project, top_k=5, *, timeout=None):
         assert project == "ALPHA"
         return [DOC]
@@ -41,7 +44,8 @@ def workflow_io(monkeypatch):
 
     stored = {}
 
-    def save(draft, *, run_id, missing_sources=()):
+    def save(draft, *, run_id, actor_id, missing_sources=()):
+        assert actor_id == "alpha-member"
         now = datetime.now(timezone.utc)
         report = ReportResponse(
             **draft.model_dump(), report_id=uuid4(), status="draft", created_at=now,
@@ -72,7 +76,7 @@ def test_generate_saves_both_sources_and_jira_counts(workflow_io, monkeypatch):
 
     monkeypatch.setattr(workflow, "generate_report_sections", draft)
 
-    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
     assert response.status_code == 201
     draft = response.json()
     assert draft["status"] == "draft"
@@ -81,7 +85,7 @@ def test_generate_saves_both_sources_and_jira_counts(workflow_io, monkeypatch):
     assert draft["sources"] == ["REQ-01", "ALPHA-103"]
     assert draft["evidence"][0]["passage"] == DOC["text"]
     assert "1 quá hạn và 1 đang bị chặn" in draft["content"]
-    assert client.get(f'/reports/{draft["report_id"]}', headers=ALPHA).json() == draft
+    assert client.get(f'/reports/{draft["report_id"]}', headers=headers()).json() == draft
 
 
 def test_jira_timeout_retries_and_saves_explicit_partial_draft(workflow_io, monkeypatch):
@@ -93,7 +97,7 @@ def test_jira_timeout_retries_and_saves_explicit_partial_draft(workflow_io, monk
 
     monkeypatch.setattr(workflow.jira, "get_sprint_issues", timeout)
     monkeypatch.setattr(workflow, "generate_report_sections", lambda prompt, context: _sections("REQ-01:0"))
-    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
     assert response.status_code == 201
     assert attempts == ["ALPHA", "ALPHA"]
     draft = response.json()
@@ -116,7 +120,7 @@ def test_rag_failure_saves_only_jira_evidence(workflow_io, monkeypatch):
 
     monkeypatch.setattr(workflow, "search_similar", unavailable)
     monkeypatch.setattr(workflow, "generate_report_sections", draft)
-    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
     assert response.status_code == 201
     assert response.json()["missing_sources"] == ["rag"]
     assert response.json()["evidence"][0]["issue_key"] == "ALPHA-103"
@@ -130,10 +134,38 @@ def test_unknown_model_citation_retried_without_persisting(workflow_io, monkeypa
         return _sections("BETA-999")
 
     monkeypatch.setattr(workflow, "generate_report_sections", draft)
-    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
     assert response.status_code == 502
     assert response.json()["detail"]["error"] == "bad_output"
     assert len(attempts) == 2
+    assert not workflow_io
+
+
+def test_partial_draft_falls_back_to_jira_when_model_output_is_invalid(workflow_io, monkeypatch):
+    monkeypatch.setattr(workflow, "search_similar", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(workflow, "generate_report_sections", lambda *_: _sections("ALPHA-103"))
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
+    assert response.status_code == 201
+    report = response.json()
+    assert report["missing_sources"] == ["rag"]
+    assert report["sources"] == ["ALPHA-103"]
+    assert "Chưa có bản tóm tắt đã kiểm chứng" in report["content"]
+    assert "Mốc release" not in report["content"]
+
+
+@pytest.mark.parametrize(("text", "ref"), [
+    ("Mốc release là 2026-12-11.", "REQ-01:0"),
+    ("ALPHA-999 đang chờ API.", "ALPHA-103"),
+    ("ALPHA-103 đang ở trạng thái Done.", "ALPHA-103"),
+])
+def test_known_citation_does_not_validate_unsupported_facts(workflow_io, monkeypatch, text, ref):
+    sections = ReportSections(progress=[
+        {"text": "Mốc release là 2026-12-10.", "refs": ["REQ-01:0"]},
+        {"text": text, "refs": [ref]},
+    ], completed=[], blockers=[], risks=[], next_actions=[], missing_facts=[])
+    monkeypatch.setattr(workflow, "generate_report_sections", lambda *_: sections)
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
+    assert response.status_code == 502
     assert not workflow_io
 
 
@@ -143,7 +175,7 @@ def test_denied_project_does_not_read_sources(workflow_io, monkeypatch):
 
     monkeypatch.setattr(workflow, "search_similar", unexpected)
     monkeypatch.setattr(workflow.jira, "get_sprint_issues", unexpected)
-    response = client.post("/reports/generate", json=SCOPE, headers={"X-Allowed-Project": "BETA"})
+    response = client.post("/reports/generate", json=SCOPE, headers=headers("BETA"))
     assert response.status_code == 403
     assert not workflow_io
 
@@ -156,7 +188,7 @@ def test_no_evidence_does_not_call_model_or_persist(workflow_io, monkeypatch):
         pytest.fail("The model must not be called without evidence")
 
     monkeypatch.setattr(workflow, "generate_report_sections", unexpected)
-    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
     assert response.status_code == 503
     assert response.json()["detail"]["error"] == "report_sources_unavailable"
     assert not workflow_io

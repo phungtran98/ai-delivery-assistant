@@ -1,20 +1,25 @@
 # Kết quả eval W6 — Gate 3
 
-Lần chạy local lúc **2026-12-18T16:55:46.475243+00:00**. Runner gọi FastAPI, dùng RAG trên ngữ liệu giả lập đã index, Jira mock và model đã cấu hình. Runner tạo một schema PostgreSQL tạm cho báo cáo và lịch sử duyệt, sau đó dọn schema này.
+Lần chạy local lúc **21:23 ngày 21/12/2026 (UTC+7)**. Runner dựng lại chỉ mục từ tài liệu trong repo, gọi FastAPI với Jira mock và model đã cấu hình. Chỉ mục, báo cáo và lịch sử duyệt được lưu trong schema PostgreSQL tạm rồi dọn sau khi chạy.
 
 | Tiêu chí | Kết quả |
 | --- | --- |
 | Workflow | **10/10** đạt. Ngưỡng yêu cầu là 9/10. |
+| Nhiều bước trong một lần chạy | Trace có bước RAG, Jira, tổng hợp bằng chứng, sinh và lưu nháp. |
 | Lỗi chủ động | **3/3** đạt. |
 | Quyền PM, phiên bản duyệt và phạm vi dự án | Các ca kiểm tra đều đạt. Hai yêu cầu gửi cùng phiên bản trả về cùng một sự kiện gửi. |
-| Thời gian sinh bản nháp | **4.6–9.4 giây** trong bốn ca sinh báo cáo có dữ liệu hoàn chỉnh hoặc sprint rỗng. |
+| Thời gian sinh bản nháp | **4,8–9,4 giây** trong bốn ca sinh báo cáo có dữ liệu hoàn chỉnh hoặc sprint rỗng. |
+| Trace theo ca | Có log cho cả **13/13** ca, gồm sửa, duyệt, từ chối và gửi. |
 
 ## Ca minh họa
 
 - **BETA · Sprint 12.** Báo cáo có 10 issue, 4 quá hạn và 2 blocker tại ngày chốt. Bản chụp các issue khớp với fixture Jira. Kết quả đọc lại giữ nguyên nội dung và nguồn.
-- **Nguồn ALPHA mâu thuẫn.** Báo cáo nêu 10/12/2026 từ `REQ-01` và 03/12/2026 từ một tài liệu ALPHA khác, kèm trích dẫn cho cả hai.
+- **Nguồn ALPHA mâu thuẫn.** W6-05 cấp hai đoạn riêng tại biên retriever. Báo cáo nêu 10/12/2026 từ `REQ-01` và 03/12/2026 từ `PM-03`, kèm trích dẫn cho cả hai. Các ca thông thường vẫn dùng tài liệu hiện tại của repo.
 - **Thiếu nguồn.** Jira timeout hoặc RAG mất kết nối đều được thử lại hai lần, lưu bản nháp với cảnh báo và chặn gửi dù phiên bản đã được PM duyệt.
+- **Bản sửa.** W6-08 kiểm tra bản sửa thiếu bằng chứng bị từ chối và bản sửa hợp lệ tạo phiên bản mới cần duyệt lại.
 - **Nguồn do model trả sai.** Server từ chối sau hai lần thử và số báo cáo trong DB giữ nguyên.
+
+Test offline kiểm tra thêm trường hợp RAG mất kết nối và model vẫn trả dữ kiện sai. Server lưu nháp từ dữ liệu Jira còn lại cùng cảnh báo và bỏ phần tóm tắt sai.
 
 ## Review giao diện PM
 
@@ -26,7 +31,7 @@ Lần chạy local lúc **2026-12-18T16:55:46.475243+00:00**. Runner gọi FastA
 ## Chạy lại
 
 ```bash
-python scripts/evaluate_w6.py
+python scripts/evaluate_w6.py --output-dir /tmp/w6-eval
 pytest -q tests/test_w6_weekly_report_ui.py tests/test_w6_report_generation.py tests/test_w6_report_review.py tests/test_w6_reports.py
 ```
 

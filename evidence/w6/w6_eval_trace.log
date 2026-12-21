@@ -1,37 +1,74 @@
-2026-12-18 23:55:06,860 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=rag attempt=1 outcome=ok duration_ms=1805
-2026-12-18 23:55:06,865 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=jira attempt=1 outcome=ok duration_ms=5
-2026-12-18 23:55:06,865 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=compile_evidence documents=5 issues=10 missing_sources=
-2026-12-18 23:55:14,462 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=draft attempt=1 outcome=ok duration_ms=7597
-2026-12-18 23:55:14,477 INFO report_run=c3543378-64d2-40ee-ae68-690975e49c28 step=save_draft outcome=ok report_id=5385bbb9-87c1-427a-878c-2ab2b3951af4
-2026-12-18 23:55:14,911 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=rag attempt=1 outcome=ok duration_ms=415
-2026-12-18 23:55:14,914 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=jira attempt=1 outcome=ok duration_ms=3
-2026-12-18 23:55:14,914 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=compile_evidence documents=5 issues=10 missing_sources=
-2026-12-18 23:55:21,940 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=draft attempt=1 outcome=ok duration_ms=7026
-2026-12-18 23:55:21,957 INFO report_run=ea970d0f-422d-475b-a300-66397f9a6091 step=save_draft outcome=ok report_id=f05f491d-1fd3-4e68-b5cc-3a61dce677fe
-2026-12-18 23:55:22,936 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=rag attempt=1 outcome=ok duration_ms=959
-2026-12-18 23:55:22,940 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=jira attempt=1 outcome=ok duration_ms=4
-2026-12-18 23:55:22,940 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=compile_evidence documents=5 issues=10 missing_sources=
-2026-12-18 23:55:28,892 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=draft attempt=1 outcome=ok duration_ms=5952
-2026-12-18 23:55:28,907 INFO report_run=798c8030-ae06-4f65-a2fa-0179e25ecd9c step=save_draft outcome=ok report_id=b6a03a2a-f07f-4c8e-b90b-2193723bc318
-2026-12-18 23:55:29,340 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=rag attempt=1 outcome=ok duration_ms=403
-2026-12-18 23:55:29,343 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=jira attempt=1 outcome=ok duration_ms=3
-2026-12-18 23:55:29,343 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=compile_evidence documents=5 issues=0 missing_sources=
-2026-12-18 23:55:33,564 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=draft attempt=1 outcome=ok duration_ms=4221
-2026-12-18 23:55:33,576 INFO report_run=f3823f12-afe5-4d5e-9371-4f19a4084340 step=save_draft outcome=ok report_id=a0a8e128-436c-40d9-8e36-7be7bc1c52cc
-2026-12-18 23:55:34,466 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=rag attempt=1 outcome=ok duration_ms=468
-2026-12-18 23:55:34,467 WARNING report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=jira attempt=1 outcome=error type=ReadTimeout duration_ms=0
-2026-12-18 23:55:34,467 WARNING report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=jira attempt=2 outcome=error type=ReadTimeout duration_ms=0
-2026-12-18 23:55:34,467 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=compile_evidence documents=5 issues=0 missing_sources=jira
-2026-12-18 23:55:39,388 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=draft attempt=1 outcome=ok duration_ms=4921
-2026-12-18 23:55:39,406 INFO report_run=3e9fe1cc-8cc6-4528-adf4-23ea991bda13 step=save_draft outcome=ok report_id=82f46ec1-2496-4cc7-ae63-4db9eb8084be
-2026-12-18 23:55:39,469 WARNING report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=rag attempt=1 outcome=error type=OperationalError duration_ms=0
-2026-12-18 23:55:39,470 WARNING report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=rag attempt=2 outcome=error type=OperationalError duration_ms=0
-2026-12-18 23:55:39,474 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=jira attempt=1 outcome=ok duration_ms=5
-2026-12-18 23:55:39,474 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=compile_evidence documents=0 issues=10 missing_sources=rag
-2026-12-18 23:55:45,915 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=draft attempt=1 outcome=ok duration_ms=6440
-2026-12-18 23:55:45,931 INFO report_run=0f9f903e-8a05-4aab-952e-284b7db9ac11 step=save_draft outcome=ok report_id=1f20bb90-7c17-46b5-a935-6474b0cb339b
-2026-12-18 23:55:46,441 INFO report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=rag attempt=1 outcome=ok duration_ms=439
-2026-12-18 23:55:46,445 INFO report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=jira attempt=1 outcome=ok duration_ms=4
-2026-12-18 23:55:46,445 INFO report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=compile_evidence documents=5 issues=10 missing_sources=
-2026-12-18 23:55:46,445 WARNING report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=draft attempt=1 outcome=bad_output duration_ms=0
-2026-12-18 23:55:46,445 WARNING report_run=f0e06f47-b11b-4e2a-a7d0-225879941dd8 step=draft attempt=2 outcome=bad_output duration_ms=0
+2026-12-21 21:22:09,672 INFO report_run=83dc60fc-6a62-4b94-98ac-4c1750f64886 step=rag attempt=1 outcome=ok duration_ms=600
+2026-12-21 21:22:09,675 INFO report_run=83dc60fc-6a62-4b94-98ac-4c1750f64886 step=jira attempt=1 outcome=ok duration_ms=2
+2026-12-21 21:22:09,675 INFO report_run=83dc60fc-6a62-4b94-98ac-4c1750f64886 step=compile_evidence documents=5 issues=10 missing_sources=
+2026-12-21 21:22:16,989 INFO report_run=83dc60fc-6a62-4b94-98ac-4c1750f64886 step=draft attempt=1 outcome=ok duration_ms=7313
+2026-12-21 21:22:17,007 INFO report_run=83dc60fc-6a62-4b94-98ac-4c1750f64886 step=save_draft outcome=ok report_id=508013ff-11c6-4721-9ee6-494d2371e47f
+2026-12-21 21:22:17,587 INFO report_run=4f3797b9-3f73-4fbc-98e7-08d9682ff504 step=rag attempt=1 outcome=ok duration_ms=565
+2026-12-21 21:22:17,590 INFO report_run=4f3797b9-3f73-4fbc-98e7-08d9682ff504 step=jira attempt=1 outcome=ok duration_ms=3
+2026-12-21 21:22:17,590 INFO report_run=4f3797b9-3f73-4fbc-98e7-08d9682ff504 step=compile_evidence documents=5 issues=10 missing_sources=
+2026-12-21 21:22:24,636 INFO report_run=4f3797b9-3f73-4fbc-98e7-08d9682ff504 step=draft attempt=1 outcome=ok duration_ms=7046
+2026-12-21 21:22:24,655 INFO report_run=4f3797b9-3f73-4fbc-98e7-08d9682ff504 step=save_draft outcome=ok report_id=d83cb054-faa0-462d-b37a-e62e00c2d71b
+2026-12-21 21:22:25,260 INFO report_run=c0d60ab1-3a39-467b-93d7-964ca4bf1ca6 step=rag attempt=1 outcome=ok duration_ms=583
+2026-12-21 21:22:25,263 INFO report_run=c0d60ab1-3a39-467b-93d7-964ca4bf1ca6 step=jira attempt=1 outcome=ok duration_ms=3
+2026-12-21 21:22:25,263 INFO report_run=c0d60ab1-3a39-467b-93d7-964ca4bf1ca6 step=compile_evidence documents=5 issues=10 missing_sources=
+2026-12-21 21:22:33,992 INFO report_run=c0d60ab1-3a39-467b-93d7-964ca4bf1ca6 step=draft attempt=1 outcome=ok duration_ms=8729
+2026-12-21 21:22:34,012 INFO report_run=c0d60ab1-3a39-467b-93d7-964ca4bf1ca6 step=save_draft outcome=ok report_id=f589670f-1643-4507-9a9d-73a2bb6612fa
+2026-12-21 21:22:34,644 INFO report_run=69d21587-4767-4d05-9dfa-dbf190065110 step=rag attempt=1 outcome=ok duration_ms=613
+2026-12-21 21:22:34,648 INFO report_run=69d21587-4767-4d05-9dfa-dbf190065110 step=jira attempt=1 outcome=ok duration_ms=3
+2026-12-21 21:22:34,648 INFO report_run=69d21587-4767-4d05-9dfa-dbf190065110 step=compile_evidence documents=5 issues=0 missing_sources=
+2026-12-21 21:22:38,788 INFO report_run=69d21587-4767-4d05-9dfa-dbf190065110 step=draft attempt=1 outcome=ok duration_ms=4140
+2026-12-21 21:22:38,808 INFO report_run=69d21587-4767-4d05-9dfa-dbf190065110 step=save_draft outcome=ok report_id=68e43c4f-1c41-469c-bc26-d3bd08b9d116
+2026-12-21 21:22:38,812 INFO report_run=677fe9d7-cc1a-4a19-a12d-f06cdb89b2f8 step=rag attempt=1 outcome=ok duration_ms=0
+2026-12-21 21:22:38,815 INFO report_run=677fe9d7-cc1a-4a19-a12d-f06cdb89b2f8 step=jira attempt=1 outcome=ok duration_ms=3
+2026-12-21 21:22:38,815 INFO report_run=677fe9d7-cc1a-4a19-a12d-f06cdb89b2f8 step=compile_evidence documents=2 issues=10 missing_sources=
+2026-12-21 21:22:46,810 INFO report_run=677fe9d7-cc1a-4a19-a12d-f06cdb89b2f8 step=draft attempt=1 outcome=ok duration_ms=7995
+2026-12-21 21:22:46,831 INFO report_run=677fe9d7-cc1a-4a19-a12d-f06cdb89b2f8 step=save_draft outcome=ok report_id=35419cb1-2ead-4801-b866-c847ee9ff392
+2026-12-21 21:22:46,853 INFO report_id=aa7856ca-4eca-4427-bf30-42c5e2f50f59 actor=beta-member version=1 action=approve outcome=report_pm_required
+2026-12-21 21:22:46,866 INFO report_id=aa7856ca-4eca-4427-bf30-42c5e2f50f59 actor=beta-member version=1 action=submit outcome=ok
+2026-12-21 21:22:46,880 INFO report_id=aa7856ca-4eca-4427-bf30-42c5e2f50f59 actor=beta-pm version=1 action=approve outcome=ok
+2026-12-21 21:22:46,891 INFO report_id=aa7856ca-4eca-4427-bf30-42c5e2f50f59 actor=beta-member version=1 action=send outcome=ok
+2026-12-21 21:22:46,902 INFO report_id=aa7856ca-4eca-4427-bf30-42c5e2f50f59 actor=beta-member version=1 action=send outcome=ok
+2026-12-21 21:22:46,912 INFO report_id=aa7856ca-4eca-4427-bf30-42c5e2f50f59 actor=beta-member action=history outcome=ok
+2026-12-21 21:22:46,931 INFO report_id=b6f34ebb-5e4a-40c9-ab72-e3a9b123bf64 actor=beta-member version=1 action=submit outcome=ok
+2026-12-21 21:22:46,942 INFO report_id=b6f34ebb-5e4a-40c9-ab72-e3a9b123bf64 actor=beta-pm version=1 action=reject outcome=ok
+2026-12-21 21:22:46,948 INFO report_id=b6f34ebb-5e4a-40c9-ab72-e3a9b123bf64 actor=beta-member version=1 action=send outcome=report_approval_required
+2026-12-21 21:22:46,957 INFO report_id=b6f34ebb-5e4a-40c9-ab72-e3a9b123bf64 actor=beta-member action=history outcome=ok
+2026-12-21 21:22:46,974 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-member version=1 action=submit outcome=ok
+2026-12-21 21:22:46,983 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-pm version=1 action=approve outcome=ok
+2026-12-21 21:22:46,990 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-member version=1 action=edit outcome=report_revision_evidence_mismatch
+2026-12-21 21:22:46,997 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-member version=1 action=edit outcome=ok
+2026-12-21 21:22:47,005 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-member version=1 action=send outcome=report_version_changed
+2026-12-21 21:22:47,012 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-member version=2 action=send outcome=report_approval_required
+2026-12-21 21:22:47,020 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-member action=history outcome=ok
+2026-12-21 21:22:47,028 INFO report_id=9350e30c-92d3-4f9f-a0ed-2ac03e804b92 actor=beta-member action=history outcome=ok
+2026-12-21 21:22:47,043 INFO report_id=e62b8b0b-4443-4ab8-86fa-e69ca507b593 actor=beta-member version=1 action=send outcome=report_approval_required
+2026-12-21 21:22:47,050 INFO report_id=e62b8b0b-4443-4ab8-86fa-e69ca507b593 actor=beta-member action=history outcome=ok
+2026-12-21 21:22:47,062 INFO report_id=d83cb054-faa0-462d-b37a-e62e00c2d71b actor=alpha-member action=history outcome=report_not_found
+2026-12-21 21:22:47,068 INFO report_id=d83cb054-faa0-462d-b37a-e62e00c2d71b actor=alpha-member version=1 action=edit outcome=report_not_found
+2026-12-21 21:22:47,074 INFO report_id=d83cb054-faa0-462d-b37a-e62e00c2d71b actor=alpha-pm version=1 action=approve outcome=report_not_found
+2026-12-21 21:22:47,075 INFO actor=alpha-member requested_project=BETA action=generate outcome=forbidden_project
+2026-12-21 21:22:47,553 INFO report_run=86e3911f-f5c9-4383-a9e0-dcb23366d127 step=rag attempt=1 outcome=ok duration_ms=477
+2026-12-21 21:22:47,553 WARNING report_run=86e3911f-f5c9-4383-a9e0-dcb23366d127 step=jira attempt=1 outcome=error type=ReadTimeout duration_ms=0
+2026-12-21 21:22:47,553 WARNING report_run=86e3911f-f5c9-4383-a9e0-dcb23366d127 step=jira attempt=2 outcome=error type=ReadTimeout duration_ms=0
+2026-12-21 21:22:47,553 INFO report_run=86e3911f-f5c9-4383-a9e0-dcb23366d127 step=compile_evidence documents=5 issues=0 missing_sources=jira
+2026-12-21 21:22:52,627 INFO report_run=86e3911f-f5c9-4383-a9e0-dcb23366d127 step=draft attempt=1 outcome=ok duration_ms=5074
+2026-12-21 21:22:52,651 INFO report_run=86e3911f-f5c9-4383-a9e0-dcb23366d127 step=save_draft outcome=ok report_id=9b1bd0eb-623c-4f07-854a-c2b875759dbb
+2026-12-21 21:22:52,670 INFO report_id=9b1bd0eb-623c-4f07-854a-c2b875759dbb actor=beta-member version=1 action=submit outcome=ok
+2026-12-21 21:22:52,686 INFO report_id=9b1bd0eb-623c-4f07-854a-c2b875759dbb actor=beta-pm version=1 action=approve outcome=ok
+2026-12-21 21:22:52,697 INFO report_id=9b1bd0eb-623c-4f07-854a-c2b875759dbb actor=beta-member version=1 action=send outcome=report_evidence_incomplete
+2026-12-21 21:22:52,709 INFO report_id=9b1bd0eb-623c-4f07-854a-c2b875759dbb actor=beta-member action=history outcome=ok
+2026-12-21 21:22:52,711 WARNING report_run=23fe1099-7c62-4b86-921b-47aca5e30cf5 step=rag attempt=1 outcome=error type=OperationalError duration_ms=0
+2026-12-21 21:22:52,711 WARNING report_run=23fe1099-7c62-4b86-921b-47aca5e30cf5 step=rag attempt=2 outcome=error type=OperationalError duration_ms=0
+2026-12-21 21:22:52,713 INFO report_run=23fe1099-7c62-4b86-921b-47aca5e30cf5 step=jira attempt=1 outcome=ok duration_ms=1
+2026-12-21 21:22:52,713 INFO report_run=23fe1099-7c62-4b86-921b-47aca5e30cf5 step=compile_evidence documents=0 issues=10 missing_sources=rag
+2026-12-21 21:23:00,110 INFO report_run=23fe1099-7c62-4b86-921b-47aca5e30cf5 step=draft attempt=1 outcome=ok duration_ms=7397
+2026-12-21 21:23:00,126 INFO report_run=23fe1099-7c62-4b86-921b-47aca5e30cf5 step=save_draft outcome=ok report_id=8f8c6df3-8299-48bc-a9a4-7220bf3fad9f
+2026-12-21 21:23:00,145 INFO report_id=8f8c6df3-8299-48bc-a9a4-7220bf3fad9f actor=beta-member version=1 action=submit outcome=ok
+2026-12-21 21:23:00,161 INFO report_id=8f8c6df3-8299-48bc-a9a4-7220bf3fad9f actor=beta-pm version=1 action=approve outcome=ok
+2026-12-21 21:23:00,174 INFO report_id=8f8c6df3-8299-48bc-a9a4-7220bf3fad9f actor=beta-member version=1 action=send outcome=report_evidence_incomplete
+2026-12-21 21:23:00,187 INFO report_id=8f8c6df3-8299-48bc-a9a4-7220bf3fad9f actor=beta-member action=history outcome=ok
+2026-12-21 21:23:00,678 INFO report_run=a6be1306-9465-4c9c-8e47-a487662c9b26 step=rag attempt=1 outcome=ok duration_ms=478
+2026-12-21 21:23:00,683 INFO report_run=a6be1306-9465-4c9c-8e47-a487662c9b26 step=jira attempt=1 outcome=ok duration_ms=4
+2026-12-21 21:23:00,683 INFO report_run=a6be1306-9465-4c9c-8e47-a487662c9b26 step=compile_evidence documents=5 issues=10 missing_sources=
+2026-12-21 21:23:00,683 WARNING report_run=a6be1306-9465-4c9c-8e47-a487662c9b26 step=draft attempt=1 outcome=bad_output duration_ms=0
+2026-12-21 21:23:00,683 WARNING report_run=a6be1306-9465-4c9c-8e47-a487662c9b26 step=draft attempt=2 outcome=bad_output duration_ms=0

@@ -15,7 +15,8 @@ from app.agent import tools as jira
 from app.agent.analyze import sprint_health_evidence
 from app.agent.context import set_allowed_project
 from app.rag.retriever import search_similar
-from app.schemas import DocumentEvidence, JiraEvidence, ReportCreate, ReportResponse, ReportScope
+from app.report_evidence import evidence_ref, facts_supported
+from app.schemas import DocumentEvidence, JiraEvidence, ReportCreate, ReportResponse, ReportScope, ReportSections
 from app.services.llm import LLMError, generate_report_sections
 
 logger = logging.getLogger(__name__)
@@ -37,7 +38,10 @@ next_actions, missing_facts. Năm trường đầu là danh sách các object
 missing_facts là danh sách chuỗi mô tả thông tin thiếu hoặc chưa chắc.
 - Dùng mã ref nguyên văn cho từng nhận định. Nếu có tài liệu dự án, đưa vào báo cáo ít nhất một
   dữ kiện phù hợp từ tài liệu đó. Nếu hai nguồn mâu thuẫn, trích cả hai và nêu sự khác nhau.
-- Jira chỉ cho thấy trạng thái lúc chốt; chỉ nói issue hiện là Done, đừng kết luận đã xong trong tuần.
+- Jira chỉ cho thấy trạng thái lúc chốt. Nếu ghi trạng thái, giữ nhãn gốc từ Jira (ví dụ Done).
+  Đừng kết luận issue đã xong trong tuần.
+- Mã issue, trạng thái và ngày trong một nhận định phải xuất hiện trong chính nguồn được trích.
+  Bỏ chi tiết thiếu nguồn. Không lặp ngày bắt đầu/kết thúc của kỳ báo cáo trong phần nhận định.
 - Các chỉ số sprint do server tính và hiển thị; đừng tự tính hoặc lặp lại tổng số.
 - Hành động chưa được ghi nhận là việc đã giao phải ghi rõ là đề xuất và dẫn dữ kiện làm căn cứ.
 - Để danh sách trống khi chưa có đủ dữ kiện cho mục đó. Không điền số liệu, người phụ trách,
@@ -108,7 +112,7 @@ def _jira_evidence(scope: ReportScope) -> tuple[list[JiraEvidence], dict]:
     ], sprint_health_evidence(issues, scope.period_end)
 
 
-def generate_draft(scope: ReportScope, run_id: UUID) -> ReportResponse:
+def generate_draft(scope: ReportScope, run_id: UUID, *, actor_id: str) -> ReportResponse:
     docs = _read_source("rag", run_id, lambda: _document_evidence(scope))
     sprint = _read_source("jira", run_id, lambda: _jira_evidence(scope))
     issues, health = sprint if sprint is not None else ([], None)
@@ -119,8 +123,7 @@ def generate_draft(scope: ReportScope, run_id: UUID) -> ReportResponse:
     if sprint is None:
         missing.append("jira")
 
-    evidence = {f"{doc.doc_id}:{doc.chunk_index}": doc for doc in docs or []}
-    evidence.update({issue.issue_key: issue for issue in issues})
+    evidence = {evidence_ref(item): item for item in [*(docs or []), *issues]}
     if not evidence:
         raise ReportSourcesUnavailable()
 
@@ -133,6 +136,7 @@ def generate_draft(scope: ReportScope, run_id: UUID) -> ReportResponse:
     }, ensure_ascii=False)
 
     doc_refs = {ref for ref, item in evidence.items() if isinstance(item, DocumentEvidence)}
+    fallback = False
     for attempt in (1, 2):
         started = time.perf_counter()
         try:
@@ -141,11 +145,23 @@ def generate_draft(scope: ReportScope, run_id: UUID) -> ReportResponse:
             cited = {ref for claim in claims for ref in claim.refs}
             if cited - evidence.keys() or not cited or (doc_refs and cited.isdisjoint(doc_refs)):
                 raise LLMError("bad_output")
+            if any(not facts_supported(claim.text, [evidence[ref] for ref in claim.refs]) for claim in claims):
+                raise LLMError("bad_output")
         except LLMError as exc:
             logger.warning("report_run=%s step=draft attempt=%d outcome=%s duration_ms=%.0f",
                            run_id, attempt, exc.kind, (time.perf_counter() - started) * 1000)
-            if attempt == 2 or exc.kind not in ("bad_output", "timeout", "rate_limit"):
+            if attempt == 1 and exc.kind in ("bad_output", "timeout", "rate_limit"):
+                continue
+            if not missing:
                 raise
+            fallback = True
+            sections = ReportSections(
+                progress=[], completed=[], blockers=[], risks=[], next_actions=[],
+                missing_facts=["Chưa có bản tóm tắt đã kiểm chứng. Xem dữ liệu còn lại trong phần bằng chứng."],
+            )
+            cited = set(evidence)
+            logger.info("report_run=%s step=draft outcome=partial_fallback", run_id)
+            break
         else:
             logger.info("report_run=%s step=draft attempt=%d outcome=ok duration_ms=%.0f",
                         run_id, attempt, (time.perf_counter() - started) * 1000)
@@ -156,6 +172,8 @@ def generate_draft(scope: ReportScope, run_id: UUID) -> ReportResponse:
     if missing:
         labels = {"rag": "tài liệu dự án", "jira": "Jira"}
         lines.append("**Thiếu nguồn:** " + ", ".join(labels[source] for source in missing) + ".")
+    if fallback and doc_refs:
+        lines.append("**Tài liệu hiện có:** [" + ", ".join(sorted(doc_refs)) + "].")
     if health is not None:
         done = sum(issue.status == "Done" for issue in issues)
         refs = ", ".join(issue.issue_key for issue in issues)
@@ -180,6 +198,6 @@ def generate_draft(scope: ReportScope, run_id: UUID) -> ReportResponse:
         item.doc_id if isinstance(item, DocumentEvidence) else item.issue_key for item in snapshots
     ))
     report = ReportCreate(**scope.model_dump(), content="\n\n".join(lines), sources=sources, evidence=snapshots)
-    saved = reports.save_draft(report, run_id=run_id, missing_sources=tuple(missing))
+    saved = reports.save_draft(report, actor_id=actor_id, run_id=run_id, missing_sources=tuple(missing))
     logger.info("report_run=%s step=save_draft outcome=ok report_id=%s", run_id, saved.report_id)
     return saved

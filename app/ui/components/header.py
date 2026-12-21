@@ -14,7 +14,7 @@ def _bot_data_uri() -> str:
     return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
 
 
-def render_header() -> None:
+def render_header(*, subtitle: str = "W5 Agent Playground · JiraSprintAnalyst") -> None:
     mode = st.session_state.get("execution_mode", "Mock")
     label, kind = status_label(mode)
     badge_class = {
@@ -29,8 +29,8 @@ def render_header() -> None:
   <div class="ja-brand">
     <img class="ja-logo-img" src="{logo}" alt="Jira AI Assistant" width="48" height="48" />
     <div>
-      <p class="ja-title">Jira AI Assistant</p>
-      <p class="ja-sub">W5 Agent Playground · JiraSprintAnalyst</p>
+      <p class="ja-title">AI Delivery Assistant</p>
+      <p class="ja-sub">{subtitle}</p>
     </div>
   </div>
   <div class="ja-header-badges">

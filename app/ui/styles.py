@@ -243,6 +243,24 @@ def documents_css() -> str:
     background: #0047B2;
     border-color: #0047B2;
   }}
+  :is([data-testid="stButton"], [data-testid="stFormSubmitButton"])
+    button:is([kind="secondary"], [kind="secondaryFormSubmit"]) {{
+    background: {CARD};
+    border-color: #A5B3C6;
+    color: {TEXT};
+  }}
+  :is([data-testid="stButton"], [data-testid="stFormSubmitButton"])
+    button:is([kind="secondary"], [kind="secondaryFormSubmit"]):enabled:is(:hover, :active) {{
+    background: {JIRA_BLUE_SOFT};
+    border-color: {JIRA_BLUE};
+    color: {TEXT};
+  }}
+  :is([data-testid="stButton"], [data-testid="stFormSubmitButton"])
+    button:is([kind="secondary"], [kind="secondaryFormSubmit"]):focus-visible {{
+    outline: 2px solid {JIRA_BLUE};
+    outline-offset: 2px;
+    color: {TEXT};
+  }}
 </style>
 """
 
@@ -251,10 +269,105 @@ def documents_css() -> str:
 def weekly_report_css() -> str:
     return f"""
 <style>
+  .st-key-weekly-report-panel {{
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+    padding: 1rem;
+  }}
+  [class*="st-key-weekly-report-row-"] {{
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 10px;
+    padding: 0.7rem 0.9rem;
+  }}
+  .weekly-list-heading {{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.6rem;
+    color: {TEXT};
+  }}
+  .weekly-list-heading .weekly-status {{ margin-bottom: 0; }}
+  .weekly-list-period {{ color: {MUTED}; font-size: 0.8rem; margin-top: 0.2rem; }}
+  [class*="st-key-weekly-report-row-"] [data-testid="stButton"] button[kind="primary"] {{
+    background: {JIRA_BLUE};
+    border-color: {JIRA_BLUE};
+    color: {CARD};
+  }}
+  [class*="st-key-weekly-report-row-"] [data-testid="stButton"] button[kind="primary"]:hover {{
+    background: #0047B2;
+    border-color: #0047B2;
+  }}
+  .st-key-weekly-report-detail {{
+    border-top: 1px solid {BORDER};
+    padding-top: 0.8rem;
+  }}
+  .st-key-weekly-delete-panel {{
+    background: #FFF5F3;
+    border: 1px solid #F2C7BF;
+    border-radius: 8px;
+    padding: 0.75rem;
+  }}
+  [class*="st-key-weekly-report-row-"] .st-key-weekly-delete-panel button[kind="primary"] {{
+    background: #B42318;
+    border-color: #B42318;
+    color: {CARD};
+  }}
+  [class*="st-key-weekly-report-row-"] .st-key-weekly-delete-panel button[kind="primary"]:hover {{
+    background: #912018;
+    border-color: #912018;
+  }}
+  .st-key-weekly-review-history table {{
+    width: 100%;
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+  }}
+  .st-key-weekly-review-history :is(th, td) {{
+    border: 0;
+    padding: 0.55rem 0.75rem;
+    color: {TEXT};
+    text-align: left;
+    overflow-wrap: anywhere;
+  }}
+  .st-key-weekly-review-history thead th {{
+    background: #EAF1FB;
+    font-weight: 650;
+  }}
+  .st-key-weekly-review-history tbody :is(th, td) {{
+    border-top: 1px solid {BORDER};
+  }}
+  .st-key-weekly-review-history tbody tr:nth-child(even) {{
+    background: {BG};
+  }}
   :is([data-testid="stNumberInput"], [data-testid="stDateInput"]) :is(input, button),
   :is([data-testid="stNumberInput"], [data-testid="stDateInput"]) [role="group"] {{
     background: {CARD};
     color: {TEXT};
+  }}
+  [data-testid="stDateInput"] :is([role="group"], div:has(> [role="group"])) {{
+    background: {CARD};
+    border-color: #A5B3C6;
+  }}
+  [data-testid="stDateInput"] :is([role="group"], div:has(> [role="group"])):focus-within {{
+    border-color: {JIRA_BLUE};
+  }}
+  [data-testid="stDateInput"] [role="group"] [data-type] {{
+    color: {TEXT};
+    -webkit-text-fill-color: currentColor;
+  }}
+  [data-testid="stDateInput"] [role="group"] [data-type][data-focused] {{
+    background: {JIRA_BLUE_SOFT};
+    color: {JIRA_BLUE};
+  }}
+  [data-testid="stDateInput"] button:has(svg):not([data-selected]) {{
+    background: #EAF1FB;
+    border-color: {BORDER};
+    color: {JIRA_BLUE};
   }}
   [data-testid="stMetricLabel"], [data-testid="stMetricValue"] {{ color: {TEXT}; }}
   .weekly-evidence {{
@@ -267,5 +380,27 @@ def weekly_report_css() -> str:
   .weekly-evidence small {{ display: block; color: #50617A; margin-top: .25rem; }}
   .weekly-evidence p {{ white-space: pre-wrap; margin: .45rem 0 0; }}
   .weekly-evidence p:empty {{ display: none; }}
+  [data-testid="stExpander"]:has(.weekly-evidence) summary {{
+    font-weight: 650;
+  }}
+  .weekly-toolbar {{
+    background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px;
+    padding: 0.85rem 1rem 0.65rem; margin: 0.35rem 0 1rem;
+  }}
+  .weekly-status {{
+    display: inline-block; font-size: 0.74rem; font-weight: 650;
+    padding: 0.22rem 0.65rem; border-radius: 999px; margin-bottom: 0.35rem;
+    background: {JIRA_BLUE_SOFT}; color: {JIRA_BLUE};
+  }}
+  .weekly-status-awaiting_review {{ background: #FFFAE6; color: {WARN}; }}
+  .weekly-status-approved {{ background: #E3FCEF; color: {OK}; }}
+  .weekly-status-rejected {{ background: #FFEBE6; color: {DANGER}; }}
+  .weekly-report-body {{
+    background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px;
+    padding: 0.85rem 1rem; margin-bottom: 0.5rem;
+  }}
+  .weekly-report-body h4 {{
+    margin: 0 0 0.45rem; font-size: 0.95rem; color: {TEXT};
+  }}
 </style>
 """

@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Header, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from app import report_workflow, reports
-from app.report_review_api import router as report_review_router
+from app.report_review_api import Actor, require_report_scope, router as report_review_router
 from app.schemas import MeetingRequest, ReportCreate, ReportResponse, ReportScope, Summary
 from app.scoring import check
 from app.services.llm import analyze, judge_summary, LLMError
@@ -214,23 +214,23 @@ def ask_question(req: AskRequest, x_allowed_project: str | None = Header(default
 
 
 @app.post("/reports", response_model=ReportResponse, status_code=status.HTTP_201_CREATED, tags=["Reports"])
-def create_report(request: ReportCreate, x_allowed_project: str | None = Header(default=None)):
+def create_report(request: ReportCreate, actor: Actor):
     """Save a weekly report draft supplied by the client."""
-    require_project_access(x_allowed_project, request.project_id, "reports.create")
+    require_report_scope(actor, request.project_id, "create")
     try:
-        return reports.save_draft(request)
+        return reports.save_draft(request, actor_id=actor.actor_id)
     except (psycopg.Error, KeyError) as exc:
         logger.error("reports.create storage error: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="report_storage_unavailable") from exc
 
 
 @app.post("/reports/generate", response_model=ReportResponse, status_code=status.HTTP_201_CREATED, tags=["Reports"])
-def generate_report(request: ReportScope, x_allowed_project: str | None = Header(default=None)):
+def generate_report(request: ReportScope, actor: Actor):
     """Generate and save a weekly draft from project documents and sprint issues."""
-    require_project_access(x_allowed_project, request.project_id, "reports.generate")
+    require_report_scope(actor, request.project_id, "generate")
     run_id = uuid.uuid4()
     try:
-        return report_workflow.generate_draft(request, run_id)
+        return report_workflow.generate_draft(request, run_id, actor_id=actor.actor_id)
     except report_workflow.ReportSourcesUnavailable as exc:
         raise HTTPException(status_code=503, detail={"error": "report_sources_unavailable", "run_id": str(run_id)}) from exc
     except LLMError as exc:
@@ -241,12 +241,10 @@ def generate_report(request: ReportScope, x_allowed_project: str | None = Header
 
 
 @app.get("/reports/{report_id}", response_model=ReportResponse, tags=["Reports"])
-def get_report(report_id: uuid.UUID, x_allowed_project: str | None = Header(default=None)):
+def get_report(report_id: uuid.UUID, actor: Actor):
     """Read a saved report in the current project's scope."""
-    if x_allowed_project not in ("ALPHA", "BETA", "GAMMA"):
-        raise HTTPException(status_code=403, detail="forbidden_project")
     try:
-        report = reports.find_report(report_id, x_allowed_project)
+        report = reports.find_report(report_id, actor.project_id)
     except (psycopg.Error, KeyError) as exc:
         logger.error("reports.read storage error: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="report_storage_unavailable") from exc

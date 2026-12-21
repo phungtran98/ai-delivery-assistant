@@ -6,6 +6,7 @@ from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from app.report_evidence import revision_supported
 
 from app.schemas import (
     ReportAction, ReportActionResult, ReportCreate, ReportEdit, ReportEvent,
@@ -37,7 +38,7 @@ def _snapshot(conn, report_id):
 
 
 def save_draft(
-    report: ReportCreate, *, run_id: UUID | None = None,
+    report: ReportCreate, *, actor_id: str, run_id: UUID | None = None,
     missing_sources: tuple[Literal["rag", "jira"], ...] = (),
 ) -> ReportResponse:
     evidence = [item.model_dump(mode="json") for item in report.evidence]
@@ -56,13 +57,14 @@ def save_draft(
              run_id, Jsonb(list(missing_sources))),
         ).fetchone()
         _snapshot(conn, row["report_id"])
+        _event(conn, row["report_id"], row["version"], actor_id, "created")
         return ReportResponse.model_validate(row)
 
 
 def find_report(report_id: UUID, project_id: str) -> ReportResponse | None:
     with _connect() as conn:
         row = conn.execute(
-            "SELECT * FROM reports WHERE report_id = %s AND project_id = %s",
+            "SELECT * FROM reports WHERE report_id = %s AND project_id = %s AND deleted_at IS NULL",
             (report_id, project_id),
         ).fetchone()
     return ReportResponse.model_validate(row) if row is not None else None
@@ -74,7 +76,7 @@ def list_reports(project_id: str) -> list[ReportListItem]:
         rows = conn.execute(
             """
             SELECT report_id, project_id, sprint_id, period_start, period_end, status, version, updated_at
-            FROM reports WHERE project_id = %s ORDER BY updated_at DESC, report_id
+            FROM reports WHERE project_id = %s AND deleted_at IS NULL ORDER BY updated_at DESC, report_id
             """,
             (project_id,),
         ).fetchall()
@@ -83,9 +85,9 @@ def list_reports(project_id: str) -> list[ReportListItem]:
 
 def _scoped_report(conn, report_id, project_id, *, lock=False):
     if lock:
-        sql = "SELECT * FROM reports WHERE report_id = %s AND project_id = %s FOR UPDATE"
+        sql = "SELECT * FROM reports WHERE report_id = %s AND project_id = %s AND deleted_at IS NULL FOR UPDATE"
     else:
-        sql = "SELECT * FROM reports WHERE report_id = %s AND project_id = %s"
+        sql = "SELECT * FROM reports WHERE report_id = %s AND project_id = %s AND deleted_at IS NULL"
     row = conn.execute(sql, (report_id, project_id)).fetchone()
     if row is None:
         raise ReportNotFound()
@@ -120,6 +122,16 @@ def _check_version(row, version):
         raise ReportConflict("report_version_changed")
 
 
+def delete_report(report_id: UUID, project_id: str, actor_id: str, version: int):
+    with _connect() as conn:
+        row = _scoped_report(conn, report_id, project_id, lock=True)
+        _check_version(row, version)
+        conn.execute(
+            "UPDATE reports SET deleted_at = clock_timestamp() WHERE report_id = %s", (report_id,),
+        )
+        return _event(conn, report_id, version, actor_id, "deleted")
+
+
 def edit_report(report_id: UUID, project_id: str, actor_id: str, edit: ReportEdit) -> ReportResponse:
     with _connect() as conn:
         row = _scoped_report(conn, report_id, project_id, lock=True)
@@ -128,6 +140,8 @@ def edit_report(report_id: UUID, project_id: str, actor_id: str, edit: ReportEdi
             raise ReportConflict("report_under_review")
         if row["content"] == edit.content:
             return ReportResponse.model_validate(row)
+        if not revision_supported(row["content"], edit.content, row["evidence"]):
+            raise ReportConflict("report_revision_evidence_mismatch")
         new = conn.execute(
             """
             UPDATE reports SET content = %s, version = version + 1, status = 'draft', updated_at = clock_timestamp()
