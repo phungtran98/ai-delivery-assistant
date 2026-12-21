@@ -18,14 +18,16 @@ load_dotenv(ROOT / ".env")
 import streamlit as st
 
 from app.ui.components.chat_panel import render_chat_panel
+from app.ui.components.documents import render_documents
 from app.ui.components.header import render_header
 from app.ui.components.inspector import render_inspector
 from app.ui.components.sidebar import render_sidebar
+from app.ui.components.weekly_report import render_weekly_report
 from app.ui.state import init_state
-from app.ui.styles import inject_css
+from app.ui.styles import documents_css, inject_css, weekly_report_css
 
 st.set_page_config(
-    page_title="Jira AI Assistant · W5",
+    page_title="AI Delivery Assistant",
     page_icon="🟦",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -33,6 +35,19 @@ st.set_page_config(
 
 init_state()
 st.markdown(inject_css(), unsafe_allow_html=True)
+page = st.radio(
+    "Workspace", ["Jira Assistant", "Documents", "Weekly Report"],
+    horizontal=True, label_visibility="collapsed", key="workspace_page",
+)
+if page == "Documents":
+    st.markdown(documents_css(), unsafe_allow_html=True)
+    render_documents()
+    st.stop()
+if page == "Weekly Report":
+    st.markdown(documents_css() + weekly_report_css(), unsafe_allow_html=True)
+    render_weekly_report()
+    st.stop()
+
 render_header()
 
 # Scenario → xếp hàng + rerun để paint tin user trước khi agent chạy.

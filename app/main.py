@@ -5,10 +5,13 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Header
+import psycopg
+from fastapi import FastAPI, HTTPException, Header, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
-from app.schemas import MeetingRequest, Summary
+from app import report_workflow, reports
+from app.report_review_api import router as report_review_router
+from app.schemas import MeetingRequest, ReportCreate, ReportResponse, ReportScope, Summary
 from app.scoring import check
 from app.services.llm import analyze, judge_summary, LLMError
 
@@ -25,6 +28,7 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime
 logger = logging.getLogger("ask")
 
 app = FastAPI(title="Delivery Assistant W2")
+app.include_router(report_review_router)
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES_FILE = ROOT / "data/w2/meeting_cases.json"
@@ -207,3 +211,45 @@ def ask_question(req: AskRequest, x_allowed_project: str | None = Header(default
     except Exception as e:
         logger.exception("[%s] unexpected error", rid)
         raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
+
+
+@app.post("/reports", response_model=ReportResponse, status_code=status.HTTP_201_CREATED, tags=["Reports"])
+def create_report(request: ReportCreate, x_allowed_project: str | None = Header(default=None)):
+    """Save a weekly report draft supplied by the client."""
+    require_project_access(x_allowed_project, request.project_id, "reports.create")
+    try:
+        return reports.save_draft(request)
+    except (psycopg.Error, KeyError) as exc:
+        logger.error("reports.create storage error: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="report_storage_unavailable") from exc
+
+
+@app.post("/reports/generate", response_model=ReportResponse, status_code=status.HTTP_201_CREATED, tags=["Reports"])
+def generate_report(request: ReportScope, x_allowed_project: str | None = Header(default=None)):
+    """Generate and save a weekly draft from project documents and sprint issues."""
+    require_project_access(x_allowed_project, request.project_id, "reports.generate")
+    run_id = uuid.uuid4()
+    try:
+        return report_workflow.generate_draft(request, run_id)
+    except report_workflow.ReportSourcesUnavailable as exc:
+        raise HTTPException(status_code=503, detail={"error": "report_sources_unavailable", "run_id": str(run_id)}) from exc
+    except LLMError as exc:
+        raise HTTPException(status_code=STATUS[exc.kind], detail={"error": exc.kind, "run_id": str(run_id)}) from exc
+    except (psycopg.Error, KeyError) as exc:
+        logger.error("report_run=%s step=save_draft outcome=error type=%s", run_id, type(exc).__name__)
+        raise HTTPException(status_code=503, detail={"error": "report_storage_unavailable", "run_id": str(run_id)}) from exc
+
+
+@app.get("/reports/{report_id}", response_model=ReportResponse, tags=["Reports"])
+def get_report(report_id: uuid.UUID, x_allowed_project: str | None = Header(default=None)):
+    """Read a saved report in the current project's scope."""
+    if x_allowed_project not in ("ALPHA", "BETA", "GAMMA"):
+        raise HTTPException(status_code=403, detail="forbidden_project")
+    try:
+        report = reports.find_report(report_id, x_allowed_project)
+    except (psycopg.Error, KeyError) as exc:
+        logger.error("reports.read storage error: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="report_storage_unavailable") from exc
+    if report is None:
+        raise HTTPException(status_code=404, detail="report_not_found")
+    return report

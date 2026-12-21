@@ -1,0 +1,188 @@
+"""Persistence for weekly report drafts."""
+import os
+from typing import Literal
+from uuid import UUID
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from app.schemas import (
+    ReportAction, ReportActionResult, ReportCreate, ReportEdit, ReportEvent,
+    ReportHistory, ReportListItem, ReportResponse,
+)
+
+
+class ReportNotFound(Exception):
+    pass
+
+
+class ReportConflict(Exception):
+    pass
+
+
+def _connect():
+    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=5)
+
+
+def _snapshot(conn, report_id):
+    conn.execute(
+        """
+        INSERT INTO report_versions (report_id, version, content, sources, evidence, missing_sources, status)
+        SELECT report_id, version, content, sources, evidence, missing_sources, status
+        FROM reports WHERE report_id = %s
+        """,
+        (report_id,),
+    )
+
+
+def save_draft(
+    report: ReportCreate, *, run_id: UUID | None = None,
+    missing_sources: tuple[Literal["rag", "jira"], ...] = (),
+) -> ReportResponse:
+    evidence = [item.model_dump(mode="json") for item in report.evidence]
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO reports (
+                project_id, sprint_id, period_start, period_end, content, sources, evidence,
+                generation_run_id, missing_sources
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING *
+            """,
+            (report.project_id, report.sprint_id, report.period_start,
+             report.period_end, report.content, Jsonb(report.sources), Jsonb(evidence),
+             run_id, Jsonb(list(missing_sources))),
+        ).fetchone()
+        _snapshot(conn, row["report_id"])
+        return ReportResponse.model_validate(row)
+
+
+def find_report(report_id: UUID, project_id: str) -> ReportResponse | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM reports WHERE report_id = %s AND project_id = %s",
+            (report_id, project_id),
+        ).fetchone()
+    return ReportResponse.model_validate(row) if row is not None else None
+
+
+
+def list_reports(project_id: str) -> list[ReportListItem]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT report_id, project_id, sprint_id, period_start, period_end, status, version, updated_at
+            FROM reports WHERE project_id = %s ORDER BY updated_at DESC, report_id
+            """,
+            (project_id,),
+        ).fetchall()
+    return [ReportListItem.model_validate(row) for row in rows]
+
+
+def _scoped_report(conn, report_id, project_id, *, lock=False):
+    if lock:
+        sql = "SELECT * FROM reports WHERE report_id = %s AND project_id = %s FOR UPDATE"
+    else:
+        sql = "SELECT * FROM reports WHERE report_id = %s AND project_id = %s"
+    row = conn.execute(sql, (report_id, project_id)).fetchone()
+    if row is None:
+        raise ReportNotFound()
+    return row
+
+
+def report_history(report_id: UUID, project_id: str) -> ReportHistory:
+    with _connect() as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        row = _scoped_report(conn, report_id, project_id)
+        versions = conn.execute(
+            "SELECT * FROM report_versions WHERE report_id = %s ORDER BY version DESC", (report_id,),
+        ).fetchall()
+        events = conn.execute(
+            "SELECT * FROM report_events WHERE report_id = %s ORDER BY occurred_at, event_id", (report_id,),
+        ).fetchall()
+    return ReportHistory.model_validate({"report": row, "versions": versions, "events": events})
+
+
+def _event(conn, report_id, version, actor_id, action, reason=None):
+    return conn.execute(
+        """
+        INSERT INTO report_events (report_id, version, actor_id, action, reason)
+        VALUES (%s, %s, %s, %s, %s) RETURNING *
+        """,
+        (report_id, version, actor_id, action, reason),
+    ).fetchone()
+
+
+def _check_version(row, version):
+    if row["version"] != version:
+        raise ReportConflict("report_version_changed")
+
+
+def edit_report(report_id: UUID, project_id: str, actor_id: str, edit: ReportEdit) -> ReportResponse:
+    with _connect() as conn:
+        row = _scoped_report(conn, report_id, project_id, lock=True)
+        _check_version(row, edit.version)
+        if row["status"] == "awaiting_review":
+            raise ReportConflict("report_under_review")
+        if row["content"] == edit.content:
+            return ReportResponse.model_validate(row)
+        new = conn.execute(
+            """
+            UPDATE reports SET content = %s, version = version + 1, status = 'draft', updated_at = clock_timestamp()
+            WHERE report_id = %s RETURNING *
+            """,
+            (edit.content, report_id),
+        ).fetchone()
+        _snapshot(conn, report_id)
+        _event(conn, report_id, new["version"], actor_id, "revised")
+        return ReportResponse.model_validate(new)
+
+
+_TRANSITIONS = {
+    "submit": ("draft", "awaiting_review", "submitted"),
+    "approve": ("awaiting_review", "approved", "approved"),
+    "reject": ("awaiting_review", "rejected", "rejected"),
+}
+
+
+def _send_report(conn, row, actor_id, reason):
+    if row["status"] != "approved":
+        raise ReportConflict("report_approval_required")
+    if row["missing_sources"] or not row["evidence"]:
+        raise ReportConflict("report_evidence_incomplete")
+    report_id, version = row["report_id"], row["version"]
+    previous = conn.execute(
+        "SELECT * FROM report_events WHERE report_id = %s AND version = %s AND action = 'sent'",
+        (report_id, version),
+    ).fetchone()
+    if previous is not None:
+        return row, previous
+    event = _event(conn, report_id, version, actor_id, "sent", reason)
+    updated = conn.execute(
+        "UPDATE reports SET updated_at = clock_timestamp() WHERE report_id = %s RETURNING *", (report_id,),
+    ).fetchone()
+    return updated, event
+
+
+def apply_report_action(report_id: UUID, project_id: str, actor_id: str, action: ReportAction) -> ReportActionResult:
+    with _connect() as conn:
+        row = _scoped_report(conn, report_id, project_id, lock=True)
+        _check_version(row, action.version)
+        if action.action == "send":
+            row, event = _send_report(conn, row, actor_id, action.reason)
+        else:
+            previous, status, event_type = _TRANSITIONS[action.action]
+            if row["status"] != previous:
+                raise ReportConflict("report_invalid_transition")
+            row = conn.execute(
+                "UPDATE reports SET status = %s, updated_at = clock_timestamp() WHERE report_id = %s RETURNING *",
+                (status, report_id),
+            ).fetchone()
+            conn.execute(
+                "UPDATE report_versions SET status = %s WHERE report_id = %s AND version = %s",
+                (status, report_id, action.version),
+            )
+            event = _event(conn, report_id, action.version, actor_id, event_type, action.reason)
+        return ReportActionResult(report=ReportResponse.model_validate(row), event=ReportEvent.model_validate(event))

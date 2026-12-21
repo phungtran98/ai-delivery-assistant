@@ -1,5 +1,8 @@
-from typing import Annotated
-from pydantic import BaseModel, StringConstraints
+from datetime import date, datetime
+from typing import Annotated, Literal, Self
+from uuid import UUID
+
+from pydantic import BaseModel, StringConstraints, model_validator
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20)]
 
@@ -77,3 +80,130 @@ class AskResponse(BaseModel):
     sources: list[str]  # Doc IDs, e.g. ["REQ-01", "TEC-03"]
     project_id: str
     citations: list[Citation] = []  # Đoạn nguyên văn của từng nguồn được cite (để cuối response)
+
+
+ReportText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class DocumentEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_id: ReportText
+    chunk_index: int = Field(ge=0)
+    source_path: ReportText
+    passage: ReportText
+
+
+class JiraEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    issue_key: ReportText
+    status: ReportText
+    due_date: date | None = None
+    blocker: str | None = None
+
+
+class ReportScope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    project_id: Literal["ALPHA", "BETA", "GAMMA"]
+    sprint_id: int = Field(gt=0, le=2_147_483_647)
+    period_start: date
+    period_end: date
+
+    @model_validator(mode="after")
+    def check_period(self) -> Self:
+        if self.period_end < self.period_start:
+            raise ValueError("period_end must be on or after period_start")
+        return self
+
+
+class ReportCreate(ReportScope):
+    content: ReportText
+    sources: list[ReportText] = Field(default_factory=list)
+    evidence: list[DocumentEvidence | JiraEvidence] = Field(default_factory=list)
+
+
+ReportStatus = Literal["draft", "awaiting_review", "approved", "rejected"]
+
+
+class ReportResponse(ReportCreate):
+    model_config = ConfigDict(extra="ignore")
+
+    report_id: UUID
+    status: ReportStatus
+    version: int = 1
+    created_at: datetime
+    updated_at: datetime
+    generation_run_id: UUID | None = None
+    missing_sources: list[Literal["rag", "jira"]] = Field(default_factory=list)
+
+
+class ReportClaim(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: ReportText
+    refs: list[ReportText] = Field(min_length=1)
+
+
+class ReportSections(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    progress: list[ReportClaim]
+    completed: list[ReportClaim]
+    blockers: list[ReportClaim]
+    risks: list[ReportClaim]
+    next_actions: list[ReportClaim]
+    missing_facts: list[ReportText]
+
+
+class ReportEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(gt=0)
+    content: ReportText
+
+
+class ReportAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(gt=0)
+    action: Literal["submit", "approve", "reject", "send"]
+    reason: ReportText | None = None
+
+
+class ReportVersion(BaseModel):
+    version: int
+    status: ReportStatus
+    content: str
+    sources: list[str]
+    evidence: list[DocumentEvidence | JiraEvidence]
+    missing_sources: list[Literal["rag", "jira"]]
+    created_at: datetime
+
+
+class ReportEvent(BaseModel):
+    event_id: UUID
+    version: int
+    action: Literal["revised", "submitted", "approved", "rejected", "sent"]
+    actor_id: str
+    occurred_at: datetime
+    reason: str | None
+
+
+class ReportHistory(BaseModel):
+    report: ReportResponse
+    versions: list[ReportVersion]
+    events: list[ReportEvent]
+
+
+class ReportListItem(ReportScope):
+    report_id: UUID
+    status: ReportStatus
+    version: int
+    updated_at: datetime
+
+
+class ReportActionResult(BaseModel):
+    report: ReportResponse
+    event: ReportEvent

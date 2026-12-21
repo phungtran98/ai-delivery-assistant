@@ -2,7 +2,7 @@ import json
 import os
 from openai import OpenAI, APITimeoutError, RateLimitError
 from pydantic import ValidationError
-from app.schemas import Summary
+from app.schemas import ReportSections, Summary
 
 
 class LLMError(Exception):
@@ -194,3 +194,35 @@ def generate_rag_answer(system_prompt: str, user_prompt: str) -> dict:
         return result
     except (json.JSONDecodeError, KeyError, TypeError):
         raise LLMError("bad_output")
+
+
+def generate_report_sections(system_prompt: str, evidence_json: str) -> ReportSections:
+    """Generate one structured report attempt using the supplied evidence."""
+    model = os.environ.get("W6_MODEL") or os.environ.get("W4_MODEL") or os.environ.get("W2_MODEL") or os.environ.get("OPENAI_MODEL")
+    try:
+        with OpenAI(
+            api_key=os.environ["OPENAI_API_KEY"],
+            base_url=os.environ["OPENAI_BASE_URL"],
+            timeout=25.0,
+            max_retries=0,
+        ) as client:
+            response = client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": evidence_json},
+                ],
+                max_completion_tokens=2400,
+                response_format={"type": "json_object"},
+            )
+    except APITimeoutError as exc:
+        raise LLMError("timeout") from exc
+    except RateLimitError as exc:
+        raise LLMError("rate_limit") from exc
+    except Exception as exc:
+        raise LLMError("upstream") from exc
+
+    try:
+        return ReportSections.model_validate_json(response.choices[0].message.content or "")
+    except (ValidationError, IndexError) as exc:
+        raise LLMError("bad_output") from exc

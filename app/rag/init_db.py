@@ -1,5 +1,5 @@
 """
-Initialize database schema for RAG system
+Initialize database schemas for RAG and weekly reports
 Run: python app/rag/init_db.py
 """
 import os
@@ -13,7 +13,7 @@ sys.path.insert(0, str(root))
 
 
 def init_database():
-    """Initialize pgvector schema"""
+    """Initialize the local database for document search and reports."""
     # Load environment
     from dotenv import load_dotenv
     load_dotenv(root / ".env")
@@ -23,21 +23,14 @@ def init_database():
         print("❌ DATABASE_URL not found in .env")
         sys.exit(1)
 
-    schema_file = Path(__file__).parent / "schema.sql"
-    if not schema_file.exists():
-        print(f"❌ Schema file not found: {schema_file}")
-        sys.exit(1)
-
-    print(f"📂 Reading schema from: {schema_file}")
-    schema_sql = schema_file.read_text()
-
-    print(f"🔗 Connecting to: {db_url.split('@')[1]}")  # Hide password
+    schema_files = [Path(__file__).with_name("schema.sql"), root / "app" / "reports.sql"]
 
     try:
         with psycopg.connect(db_url) as conn:
             with conn.cursor() as cur:
-                # Execute schema
-                cur.execute(schema_sql)
+                for schema_file in schema_files:
+                    print(f"📂 Applying schema from: {schema_file}")
+                    cur.execute(schema_file.read_text(encoding="utf-8"))
                 conn.commit()
 
                 # Verify table created
@@ -64,7 +57,7 @@ def init_database():
                 else:
                     print("⚠️  Table not found after creation")
 
-    except Exception as e:
+    except (OSError, psycopg.Error) as e:
         print(f"❌ Database error: {e}")
         sys.exit(1)
 

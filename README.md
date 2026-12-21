@@ -147,6 +147,85 @@ FastAPI /search endpoint
 - Demo Script: [evidence/w3/w3_demo_script.md](evidence/w3/w3_demo_script.md)
 - HTTP Examples: [evidence/w3/search_examples.http](evidence/w3/search_examples.http)
 
+### W6 incremental document indexing
+
+Use `streamlit run app/ui/streamlit_app.py` and open **Documents**. Select a project and
+document to edit the local source and inspect its indexed chunks. **Save and run ingestion**
+updates the selected document and shows how many chunks changed and embeddings were created.
+The page needs the existing pgvector schema and the same embedding configuration as W3/W4.
+
+From the terminal, run `python app/rag/ingest.py --doc-id PM-04` to sync one document from disk.
+Omit `--doc-id` to check all documents for changes. Use `--clear` for a full rebuild after
+changing the embedding model.
+
+### W6 report drafts
+
+Run `python app/rag/init_db.py` to add the `reports` table to the existing database, then
+start the API with `uvicorn app.main:app --env-file .env --port 8000`.
+In Swagger at `http://127.0.0.1:8000/docs`, open **Reports** and use
+`X-Allowed-Project: ALPHA` for both requests.
+
+`POST /reports` saves a supplied draft and returns its ID with HTTP 201.
+
+```json
+{
+  "project_id": "ALPHA",
+  "sprint_id": 12,
+  "period_start": "2026-12-14",
+  "period_end": "2026-12-18",
+  "content": "Bản nháp mẫu W6. Theo REQ-01, ngày release dự kiến là 2026-12-10.",
+  "sources": ["REQ-01"],
+  "evidence": [
+    {
+      "doc_id": "REQ-01",
+      "chunk_index": 0,
+      "source_path": "data/documents/REQ-01_alpha_scope_and_acceptance.md",
+      "passage": "Planned release: 2026-12-10"
+    }
+  ]
+}
+```
+
+`GET /reports/{report_id}` reads the saved draft in the same project's scope.
+The response includes the stored `evidence` and `updated_at`. New drafts start with
+`updated_at` equal to `created_at`.
+
+To generate a draft from project data, start Mock Jira with
+`uvicorn app.mock_jira:app --port 8001` and call `POST /reports/generate` in **Reports**.
+For the example below set `X-Allowed-Project: BETA`.
+
+```json
+{
+  "project_id": "BETA",
+  "sprint_id": 12,
+  "period_start": "2026-11-16",
+  "period_end": "2026-11-20"
+}
+```
+
+The generator reads scoped pgvector chunks and sprint issues, calculates sprint metrics,
+and saves a draft with its cited `evidence`, `generation_run_id` and `missing_sources`.
+Use `GET /reports/{report_id}` to read the draft again with the same project header.
+Use the run ID to filter the FastAPI log. The report model uses `W6_MODEL` if set,
+then `W4_MODEL`, `W2_MODEL` or `OPENAI_MODEL`.
+
+### W6 PM review
+
+Run `python -m app.report_auth` once to configure the local demo identities in the
+ignored `.env` file, then run `python app/rag/init_db.py` to add report versions and
+review history. Restart FastAPI and Streamlit so both load the same demo key.
+
+Open **Weekly Report** in Streamlit. As **Member**, select a project, generate or
+open a saved report, and select **Submit for review**. Switch to **PM** in the
+same project, inspect the current version and its evidence, and approve or reject.
+**Send approved report (simulation)** records one send per approved version.
+**Review history** shows the account, version, decision and timestamp.
+Use these selectable demo identities in the local training environment.
+
+Run `python scripts/evaluate_w6.py` to replay the ten workflow checks and three
+fault cases in a temporary PostgreSQL schema. The [W6 evaluation](evidence/w6/W6_EVAL.md)
+links to the recorded results and trace.
+
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)
 - `data/jira/issues.json`: 30 sample issue records for Projects ALPHA/BETA/GAMMA

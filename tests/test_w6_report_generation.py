@@ -1,0 +1,162 @@
+import json
+from datetime import datetime, timezone
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import report_workflow as workflow, reports
+from app.agent.context import get_allowed_project
+from app.main import app
+from app.schemas import ReportResponse, ReportSections
+
+client = TestClient(app)
+SCOPE = {
+    "project_id": "ALPHA", "sprint_id": 12,
+    "period_start": "2026-12-14", "period_end": "2026-12-18",
+}
+ALPHA = {"X-Allowed-Project": "ALPHA"}
+DOC = {
+    "doc_id": "REQ-01", "project_id": "ALPHA", "chunk_index": 0,
+    "source_path": "data/documents/REQ-01_alpha_scope_and_acceptance.md",
+    "text": "Planned release: 2026-12-10",
+}
+ISSUE = {
+    "issue_key": "ALPHA-103", "project_id": "ALPHA", "sprint_id": 12,
+    "status": "Blocked", "due_date": "2026-11-17", "blocker": "Awaiting API contract",
+}
+
+
+@pytest.fixture
+def workflow_io(monkeypatch):
+    def search(query, project, top_k=5, *, timeout=None):
+        assert project == "ALPHA"
+        return [DOC]
+
+    def sprint(project, sprint_id):
+        assert get_allowed_project() == project == "ALPHA"
+        assert sprint_id == 12
+        return [ISSUE]
+
+    stored = {}
+
+    def save(draft, *, run_id, missing_sources=()):
+        now = datetime.now(timezone.utc)
+        report = ReportResponse(
+            **draft.model_dump(), report_id=uuid4(), status="draft", created_at=now,
+            updated_at=now, generation_run_id=run_id, missing_sources=list(missing_sources),
+        )
+        stored[report.report_id, report.project_id] = report
+        return report
+
+    monkeypatch.setattr(workflow, "search_similar", search)
+    monkeypatch.setattr(workflow.jira, "get_sprint_issues", sprint)
+    monkeypatch.setattr(reports, "save_draft", save)
+    monkeypatch.setattr(reports, "find_report", lambda report_id, project: stored.get((report_id, project)))
+    return stored
+
+
+def _sections(ref):
+    return ReportSections(
+        progress=[{"text": "Mốc release là 2026-12-10.", "refs": [ref]}],
+        completed=[], blockers=[], risks=[], next_actions=[], missing_facts=[],
+    )
+
+
+def test_generate_saves_both_sources_and_jira_counts(workflow_io, monkeypatch):
+    def draft(prompt, context):
+        evidence = json.loads(context)["evidence"]
+        assert [item["ref"] for item in evidence] == ["REQ-01:0", "ALPHA-103"]
+        return _sections("REQ-01:0")
+
+    monkeypatch.setattr(workflow, "generate_report_sections", draft)
+
+    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    assert response.status_code == 201
+    draft = response.json()
+    assert draft["status"] == "draft"
+    assert draft["missing_sources"] == []
+    assert draft["generation_run_id"]
+    assert draft["sources"] == ["REQ-01", "ALPHA-103"]
+    assert draft["evidence"][0]["passage"] == DOC["text"]
+    assert "1 quá hạn và 1 đang bị chặn" in draft["content"]
+    assert client.get(f'/reports/{draft["report_id"]}', headers=ALPHA).json() == draft
+
+
+def test_jira_timeout_retries_and_saves_explicit_partial_draft(workflow_io, monkeypatch):
+    attempts = []
+
+    def timeout(project, sprint_id):
+        attempts.append(project)
+        raise httpx.ReadTimeout("test timeout")
+
+    monkeypatch.setattr(workflow.jira, "get_sprint_issues", timeout)
+    monkeypatch.setattr(workflow, "generate_report_sections", lambda prompt, context: _sections("REQ-01:0"))
+    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    assert response.status_code == 201
+    assert attempts == ["ALPHA", "ALPHA"]
+    draft = response.json()
+    assert draft["missing_sources"] == ["jira"]
+    assert draft["sources"] == ["REQ-01"]
+    assert "**Thiếu nguồn:** Jira" in draft["content"]
+    assert "## Sprint tại ngày chốt" not in draft["content"]
+
+
+def test_rag_failure_saves_only_jira_evidence(workflow_io, monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("test database failure")
+
+    def draft(prompt, context):
+        assert json.loads(context)["missing_sources"] == ["rag"]
+        return ReportSections(
+            progress=[], completed=[], risks=[], next_actions=[], missing_facts=[],
+            blockers=[{"text": "Issue đang chờ API contract.", "refs": ["ALPHA-103"]}],
+        )
+
+    monkeypatch.setattr(workflow, "search_similar", unavailable)
+    monkeypatch.setattr(workflow, "generate_report_sections", draft)
+    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    assert response.status_code == 201
+    assert response.json()["missing_sources"] == ["rag"]
+    assert response.json()["evidence"][0]["issue_key"] == "ALPHA-103"
+
+
+def test_unknown_model_citation_retried_without_persisting(workflow_io, monkeypatch):
+    attempts = []
+
+    def draft(prompt, context):
+        attempts.append(1)
+        return _sections("BETA-999")
+
+    monkeypatch.setattr(workflow, "generate_report_sections", draft)
+    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    assert response.status_code == 502
+    assert response.json()["detail"]["error"] == "bad_output"
+    assert len(attempts) == 2
+    assert not workflow_io
+
+
+def test_denied_project_does_not_read_sources(workflow_io, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Sources must not be accessed for an unauthorized project")
+
+    monkeypatch.setattr(workflow, "search_similar", unexpected)
+    monkeypatch.setattr(workflow.jira, "get_sprint_issues", unexpected)
+    response = client.post("/reports/generate", json=SCOPE, headers={"X-Allowed-Project": "BETA"})
+    assert response.status_code == 403
+    assert not workflow_io
+
+
+def test_no_evidence_does_not_call_model_or_persist(workflow_io, monkeypatch):
+    monkeypatch.setattr(workflow, "search_similar", lambda *args, **kwargs: [])
+    monkeypatch.setattr(workflow.jira, "get_sprint_issues", lambda *args, **kwargs: [])
+
+    def unexpected(*args):
+        pytest.fail("The model must not be called without evidence")
+
+    monkeypatch.setattr(workflow, "generate_report_sections", unexpected)
+    response = client.post("/reports/generate", json=SCOPE, headers=ALPHA)
+    assert response.status_code == 503
+    assert response.json()["detail"]["error"] == "report_sources_unavailable"
+    assert not workflow_io

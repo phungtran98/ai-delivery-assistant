@@ -172,3 +172,100 @@ def inject_css() -> str:
   }}
 </style>
 """
+
+
+
+def documents_css() -> str:
+    """Keep the document editor and its controls on the same light palette."""
+    return f"""
+<style>
+  [data-testid="stWidgetLabel"] p,
+  [data-testid="stRadio"] label p {{
+    color: {TEXT};
+  }}
+  [data-testid="stSelectbox"] :is([role="group"], [data-baseweb="select"] > div) {{
+    background: {CARD};
+    border-color: {BORDER};
+    color: {TEXT};
+  }}
+  [data-testid="stSelectbox"] :is(input, button) {{
+    color: {TEXT};
+  }}
+  [data-testid="stSelectbox"] svg {{
+    fill: {MUTED};
+  }}
+  [role="listbox"],
+  [role="option"] {{
+    background: {CARD};
+    color: {TEXT};
+  }}
+  [role="option"]:is(:hover, :focus-visible, [aria-selected="true"]) {{
+    background: {JIRA_BLUE_SOFT};
+  }}
+  [data-testid="stForm"],
+  [data-testid="stExpander"] details {{
+    background: {CARD};
+    border-color: {BORDER};
+  }}
+  [data-testid="stTextArea"] :is([data-testid="stTextAreaRootElement"], [data-baseweb="textarea"]) {{
+    background: {CARD};
+    border-color: #A5B3C6;
+  }}
+  [data-testid="stTextArea"] :is([data-testid="stTextAreaRootElement"], [data-baseweb="textarea"]):focus-within {{
+    border-color: {JIRA_BLUE};
+  }}
+  [data-testid="stTextArea"] textarea {{
+    background: {CARD};
+    caret-color: {TEXT};
+    color: {TEXT};
+    -webkit-text-fill-color: {TEXT};
+  }}
+  [data-testid="stTextArea"] [data-testid="InputInstructions"] {{
+    color: {MUTED};
+  }}
+  [data-testid="stExpander"] summary {{
+    background: #EAF1FB;
+    color: {TEXT};
+  }}
+  [data-testid="stExpander"] pre,
+  [data-testid="stExpander"] code {{
+    background: {BG} !important;
+    color: {TEXT} !important;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }}
+  [data-testid="stFormSubmitButton"] button:is([kind="primary"], [kind="primaryFormSubmit"]) {{
+    background: {JIRA_BLUE};
+    border-color: {JIRA_BLUE};
+    color: {CARD};
+  }}
+  [data-testid="stFormSubmitButton"] button:is([kind="primary"], [kind="primaryFormSubmit"]):hover {{
+    background: #0047B2;
+    border-color: #0047B2;
+  }}
+</style>
+"""
+
+
+
+def weekly_report_css() -> str:
+    return f"""
+<style>
+  :is([data-testid="stNumberInput"], [data-testid="stDateInput"]) :is(input, button),
+  :is([data-testid="stNumberInput"], [data-testid="stDateInput"]) [role="group"] {{
+    background: {CARD};
+    color: {TEXT};
+  }}
+  [data-testid="stMetricLabel"], [data-testid="stMetricValue"] {{ color: {TEXT}; }}
+  .weekly-evidence {{
+    background: {CARD}; color: {TEXT};
+    border: 1px solid {BORDER}; border-radius: 10px;
+    padding: .75rem .9rem; scroll-margin-top: 5rem;
+    overflow-wrap: anywhere;
+  }}
+  .weekly-evidence:target {{ outline: 2px solid {JIRA_BLUE}; background: #EAF1FB; }}
+  .weekly-evidence small {{ display: block; color: #50617A; margin-top: .25rem; }}
+  .weekly-evidence p {{ white-space: pre-wrap; margin: .45rem 0 0; }}
+  .weekly-evidence p:empty {{ display: none; }}
+</style>
+"""
