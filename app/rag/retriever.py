@@ -74,9 +74,11 @@ def search_similar(
     try:
         db_options = {}
         if timeout is not None:
-            db_options = {"connect_timeout": timeout, "options": f"-c statement_timeout={timeout * 1000}"}
+            db_options = {"connect_timeout": timeout}
         with psycopg.connect(db_url, **db_options) as conn:
             with conn.cursor() as cur:
+                if timeout is not None:
+                    cur.execute("SELECT set_config('statement_timeout', %s, true)", (str(timeout * 1000),))
                 cur.execute(sql, (
                     query_embedding,  # For similarity calculation
                     project_id,  # Filter: WHERE project_id = ...

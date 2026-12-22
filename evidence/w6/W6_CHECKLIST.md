@@ -20,7 +20,7 @@ Nguồn yêu cầu là [slide V12](../../documents/TMA_AI_Engineering_Fast_Track
 
 - [x] Có [RAG theo dự án](../../app/rag/retriever.py), [Jira mock chỉ đọc](../../app/agent/tools.py) và [logic Python tính overdue/blocker](../../app/agent/analyze.py) từ W3–W5.
 - [x] Có [incremental ingest](../../app/rag/ingest.py) và [trang Documents](../../app/ui/components/documents.py) để sửa trực tiếp, cập nhật index và kiểm tra các chunk.
-- [x] Kiểm tra thực tế `POST /ask` trả HTTP 200 cho ALPHA. Câu trả lời dùng `REQ-01`, chunk 0, với ngày release mới **10/12/2026**.
+- [x] Dữ liệu thử mâu thuẫn nằm trong ca W6-05. Eval tạo chỉ mục riêng từ dữ liệu hiện tại cho các ca báo cáo thông thường.
 - [x] Có bảng `reports` và API lưu, đọc lại bản nháp mẫu. Đã kiểm tra thật ALPHA · Sprint 12 bằng `POST /reports` (201) và `GET /reports/{report_id}` (200) với trạng thái `draft`. Đọc cùng ID từ BETA nhận 404.
 - [x] API bản nháp lưu và đọc lại `evidence` của tài liệu hoặc issue Jira, cùng `updated_at`. Đã kiểm tra bản nháp cũ giữ nguyên ID và nhận `evidence = []`, `updated_at = created_at`.
 - [x] `POST /reports/generate` nối RAG và Jira, tính số liệu sprint, tạo bản nháp có nguồn và lưu lại. Demo BETA · Sprint 12 trả HTTP 201 trong khoảng 9 giây, đọc lại HTTP 200, có 4 issue quá hạn và 2 blocker.
@@ -86,14 +86,14 @@ flowchart TD
 
 ### Ví dụ demo một lượt
 
-Chọn **ALPHA · Sprint 12**, tạo bản nháp và mở nguồn ngày release từ `REQ-01`. Thử gửi nháp v1 để thấy API chặn. PM có quyền duyệt v1, sau đó gửi thành công. Nếu ngày release thay đổi và báo cáo được sửa thành v2, v2 quay về **draft** và cần duyệt lại.
+Chọn **BETA · Sprint 12** theo [hướng dẫn demo](w6_walkthrough.md). Sau khi gửi v1, thêm một tiêu đề bản sửa và lưu v2. Bản v2 quay về **draft** và cần PM duyệt lại.
 
 ## 1. Tạo bản nháp báo cáo — F03
 
-- [ ] Chốt đầu vào gồm project, sprint và kỳ báo cáo. Dùng ngày chốt của kỳ báo cáo để tính overdue.
-- [ ] Kiểm tra quyền project trước khi lấy bằng chứng. Dùng lại retriever theo project và Jira tool chỉ đọc.
+- [x] Chốt đầu vào gồm project, sprint và kỳ báo cáo. Dùng ngày chốt của kỳ báo cáo để tính overdue.
+- [x] Kiểm tra project từ Bearer demo trước khi lấy bằng chứng. Dùng retriever theo project và Jira tool chỉ đọc.
 - [x] Trong một lần chạy, lấy đoạn tài liệu, lấy issue Jira, tính số liệu bằng Python, rồi gọi model để tạo nháp có cấu trúc.
-- [ ] Báo cáo gồm **tiến độ, việc đã xong, blocker, rủi ro, hành động tiếp theo, dữ kiện còn thiếu hoặc chưa chắc**.
+- [x] Báo cáo gồm **tiến độ, việc đã xong, blocker, rủi ro, hành động tiếp theo, dữ kiện còn thiếu hoặc chưa chắc**.
 - [x] Gắn nguồn cho từng nhận định thực tế. Dùng `doc_id` và `chunk_index` cho tài liệu, dùng `issue_key` cho Jira. Server kiểm tra mã nguồn thuộc tập bằng chứng của lần chạy.
 - [x] Khi nguồn mâu thuẫn, nêu điểm khác nhau và dẫn cả hai. Nếu Jira chỉ có trạng thái hiện tại, ghi “hiện đang Done” và đánh dấu thiếu ngày hoàn thành trong tuần.
 - [x] Lưu bản nháp và bằng chứng đã dùng trong PostgreSQL để PM xem lại đúng dữ liệu của lần tạo báo cáo.
@@ -103,6 +103,7 @@ Chọn **ALPHA · Sprint 12**, tạo bản nháp và mở nguồn ngày release 
 - [x] Lưu report ID, project, phiên bản, trạng thái, người tạo và thông tin người duyệt. Ghi audit log cho từng lần gửi duyệt, duyệt, từ chối và gửi báo cáo.
 - [x] Triển khai chuyển trạng thái `draft → awaiting_review → approved | rejected` ở FastAPI. Kiểm tra vai trò PM và quyền theo project từ danh tính phía server.
 - [x] Cho sửa bản nháp và yêu cầu duyệt lại khi nội dung thay đổi. Phê duyệt gắn với đúng phiên bản.
+- [x] Kiểm tra nguồn và dữ kiện có cấu trúc của dòng sửa, giữ số liệu sprint do server tính. PM xem thay đổi và đối chiếu phần diễn giải với nguồn.
 - [x] Kiểm tra quyền và trạng thái tại điểm thực hiện hành động gửi/cập nhật. Chặn thao tác trên phiên bản chưa duyệt, đã bị từ chối hoặc thuộc project khác.
 - [x] Dùng thao tác **gửi mô phỏng** cho demo. Lưu bản ghi gửi một lần cho mỗi phiên bản để lần bấm lại cho cùng kết quả. Jira mock tiếp tục chỉ đọc.
 - [x] Thêm màn hình **Weekly report** trong Streamlit. Người dùng tạo và sửa nháp, mở nguồn, gửi duyệt. PM xem nội dung, duyệt hoặc từ chối và xem trạng thái gửi.
@@ -111,7 +112,7 @@ Chọn **ALPHA · Sprint 12**, tạo bản nháp và mở nguồn ngày release 
 
 - [x] Đặt timeout và giới hạn retry cho lỗi tạm thời. Ghi trace theo run ID, tên bước hoặc tool, thời gian chạy, kết quả và mã lỗi.
 - [x] Nếu thiếu một nguồn, thông báo phần dữ kiện còn thiếu và chặn gửi báo cáo khi bằng chứng cần thiết chưa đủ.
-- [x] Nếu model trả sai schema hoặc dẫn mã nguồn ngoài tập bằng chứng sau lần thử lại, báo lỗi an toàn và giữ trace.
+- [x] Nếu model vẫn trả dữ kiện không hợp lệ sau khi thử lại, giữ trace và trả lỗi khi cả hai nguồn đã có. Khi một nguồn bị mất, lưu nháp từ dữ liệu còn lại, hiển thị cảnh báo và chặn gửi.
 - [x] Đã kiểm tra API chặn đọc lịch sử chéo dự án, duyệt bằng tài khoản thành viên, gửi trước duyệt và gửi khi thiếu bằng chứng. Đã chạy hai lượt gửi đồng thời để kiểm tra không tạo thêm sự kiện gửi.
 
 ## 4. Chạy eval Gate 3
@@ -134,14 +135,16 @@ Tạo bộ ca W6 riêng trên dữ liệu giả lập. Mỗi ca đạt khi dữ 
 Ba tình huống lỗi bơm vào để kiểm tra riêng:
 
 - [x] Jira timeout sau khi đã lấy được tài liệu. Trace ghi timeout, báo cáo hiển thị Jira đang thiếu và thao tác gửi bị chặn.
-- [x] RAG lỗi kết nối sau khi đã lấy được Jira. Trace ghi lỗi nguồn, báo cáo hiển thị phần tài liệu đang thiếu và thao tác gửi bị chặn.
+- [x] RAG lỗi kết nối, nguồn Jira vẫn lấy được. Trace ghi lỗi nguồn, báo cáo hiển thị phần tài liệu đang thiếu và thao tác gửi bị chặn.
 - [x] Model trả sai schema hoặc nguồn không hợp lệ. Server thử lại có giới hạn, ghi lỗi và trả trạng thái an toàn nếu vẫn thất bại.
 
 ## 5. Chuẩn bị demo và nộp bài
 
 - [x] Có [sơ đồ workflow đề xuất](#sơ-đồ-workflow-chi-tiết) cho luồng tạo nháp, xử lý lỗi, PM duyệt và gửi mô phỏng.
-- [ ] Viết lệnh chạy và demo một luồng đầy đủ. Tạo báo cáo, mở nguồn, thử gửi trước duyệt, sau đó để PM duyệt và gửi thành công.
+- [x] Viết [lệnh chạy và kịch bản demo đầy đủ](w6_walkthrough.md).
+- [ ] Quay demo để đính kèm vào PR.
 - [x] Lưu kết quả **10 ca workflow**, **3 ca lỗi**, trace mẫu và thời gian tạo nháp.
-- [ ] Điền [mẫu PR hằng tuần](../weekly_pr_template.md) và chuẩn bị giải thích cách kiểm tra quyền, dữ kiện và trạng thái duyệt.
+- [x] Soạn [mô tả PR theo mẫu tuần](w6_pr_description.md).
+- [ ] Điền link demo và PR khi nộp.
 
 **Thứ tự đề xuất** · Làm một luồng BETA từ tạo nháp đến duyệt/gửi qua API trước. Sau đó nối Streamlit, hoàn thiện xử lý lỗi và chạy đủ eval.

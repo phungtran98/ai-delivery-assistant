@@ -41,14 +41,16 @@ page = st.radio(
 )
 if page == "Documents":
     st.markdown(documents_css(), unsafe_allow_html=True)
+    render_header(subtitle="Documents · ingest & RAG corpus")
     render_documents()
     st.stop()
 if page == "Weekly Report":
     st.markdown(documents_css() + weekly_report_css(), unsafe_allow_html=True)
+    render_header(subtitle="Weekly report · F03/F04")
     render_weekly_report()
     st.stop()
 
-render_header()
+render_header(subtitle="Jira Assistant · W5 Agent Playground")
 
 # Scenario → xếp hàng + rerun để paint tin user trước khi agent chạy.
 if st.session_state.get("pending_prompt"):

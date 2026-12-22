@@ -1,4 +1,5 @@
 """Run W6 Gate 3 evals on synthetic fixtures in an isolated Postgres schema."""
+import argparse
 import json
 import logging
 import os
@@ -23,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 from app import report_workflow as workflow
 from app.main import app
 from app.mock_jira import app as jira_app
+from app.rag.ingest import ingest_documents
 from app.report_auth import ReportActor, demo_token
 from app.schemas import ReportSections
 
@@ -33,14 +35,14 @@ FIXTURE = {
     for issue in json.loads((ROOT / "data" / "jira" / "issues.json").read_text())
 }
 MANIFEST = {
-    doc["doc_id"]: doc["project_id"]
+    doc["doc_id"]: doc
     for doc in json.loads((ROOT / "data" / "documents" / "manifest.json").read_text())
 }
 
 
 def request(api, method, path, expected, project="BETA", role="member", body=None):
     response = api.request(method, path, json=body, headers={
-        "X-Allowed-Project": project, "Authorization": "Bearer " + demo_token(ReportActor(project, role)),
+        "Authorization": "Bearer " + demo_token(ReportActor(project, role)),
     })
     assert response.status_code == expected, f"{method} {path}: expected {expected}, got {response.status_code} {response.text}"
     return response.json()
@@ -61,7 +63,7 @@ def generate_and_check(api, project):
     expected = {key for key, issue in FIXTURE.items() if issue["project_id"] == project and issue["sprint_id"] == 12}
     assert docs and {item["issue_key"] for item in issues} == expected
     for doc in docs:
-        assert MANIFEST.get(doc["doc_id"]) == project
+        assert MANIFEST[doc["doc_id"]]["project_id"] == project
         assert doc["passage"] in (ROOT / doc["source_path"]).read_text()
         assert f'{doc["doc_id"]}:{doc["chunk_index"]}' in report["content"]
     for item in issues:
@@ -114,6 +116,18 @@ def check_conflict(report):
     return {"report_id": report["report_id"], "generation_run_id": report["generation_run_id"]}
 
 
+def conflicting_sources(api):
+    fixtures = [
+        {"doc_id": doc_id, "project_id": "ALPHA", "chunk_index": 0,
+         "source_path": MANIFEST[doc_id]["path"], "text": f"Planned release: {date}."}
+        for doc_id, date in (("REQ-01", "2026-12-10"), ("PM-03", "2026-12-03"))
+    ]
+    with patch.object(workflow, "search_similar", return_value=fixtures) as search:
+        report = generate(api, "ALPHA")
+    assert search.call_args.args[1] == "ALPHA"
+    return check_conflict(report)
+
+
 def approve_and_send(api, source):
     report = copy_draft(api, source)
     assert action(api, report, "approve", 403)["detail"] == "report_pm_required"
@@ -135,8 +149,12 @@ def reject_and_block(api, source):
 def revise_and_block(api, source):
     report = copy_draft(api, source)
     approve(api, report)
-    revised = request(api, "PATCH", f'/reports/{report["report_id"]}', 200,
-                      body={"version": 1, "content": report["content"] + "\n\nBản sửa eval."})
+    url = f'/reports/{report["report_id"]}'
+    rejected = request(api, "PATCH", url, 409,
+                       body={"version": 1, "content": report["content"] + "\n\nBETA-999 đã xong."})
+    assert rejected["detail"] == "report_revision_evidence_mismatch"
+    revised = request(api, "PATCH", url, 200,
+                      body={"version": 1, "content": "## Bản sửa eval\n\n" + report["content"]})
     assert (revised["version"], revised["status"]) == (2, "draft")
     assert action(api, report, "send", 409)["detail"] == "report_version_changed"
     assert action(api, report, "send", 409, version=2)["detail"] == "report_approval_required"
@@ -160,13 +178,18 @@ def cross_project(api, source):
         ("POST", url + "/actions", {"version": 1, "action": "approve"}, "pm"),
     ):
         assert request(api, method, path, 404, "ALPHA", role, body)["detail"] == "report_not_found"
+    denied = request(api, "POST", "/reports/generate", 403, "ALPHA",
+                     body={**SCOPE, "project_id": "BETA"})
+    assert denied["detail"] == "forbidden_project"
     return {"report_id": source["report_id"]}
 
 
 def check_events(api, report, expected):
     events = history(api, report)["events"]
-    assert [item["action"] for item in events] == expected
-    return {"report_id": report["report_id"], "events": expected}
+    actions = ["created", *expected]
+    assert [item["action"] for item in events] == actions
+    assert events[0]["actor_id"] == "beta-member"
+    return {"report_id": report["report_id"], "events": actions}
 
 
 def unavailable_source(api, source):
@@ -228,12 +251,12 @@ def run_cases(api, trace):
             print("  ", row["error"], flush=True)
         return details
 
-    alpha, beta, _ = [
+    _, beta, _ = [
         run(f"W6-{index:02}", f"Generate {project}", lambda project=project: generate_and_check(api, project))
         for index, project in enumerate(("ALPHA", "BETA", "GAMMA"), 1)
     ]
     run("W6-04", "Missing sprint facts", lambda: missing_facts(api))
-    run("W6-05", "Conflicting ALPHA release dates", lambda: check_conflict(alpha or generate(api, "ALPHA")))
+    run("W6-05", "Conflicting ALPHA release dates (isolated fixture)", lambda: conflicting_sources(api))
 
     def beta_source():
         return beta or generate(api)
@@ -250,6 +273,9 @@ def run_cases(api, trace):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=OUT)
+    output_dir = parser.parse_args().output_dir
     load_dotenv(ROOT / ".env")
     os.environ.setdefault("W6_REPORT_DEMO_SECRET", uuid4().hex)
     original_dsn = os.environ["DATABASE_URL"]
@@ -258,19 +284,23 @@ def main():
         conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
 
     trace = EvalTrace()
-    logger = logging.getLogger(workflow.__name__)
-    logger.setLevel(logging.INFO)
-    logger.addHandler(trace)
+    loggers = [logging.getLogger(name) for name in (workflow.__name__, "app.report_review_api")]
+    for logger in loggers:
+        logger.setLevel(logging.INFO)
+        logger.addHandler(trace)
     try:
         os.environ["DATABASE_URL"] = make_conninfo(original_dsn, options=f"-csearch_path={schema},public")
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            conn.execute((ROOT / "app" / "rag" / "schema.sql").read_text())
             conn.execute((ROOT / "app" / "reports.sql").read_text())
+        ingest_documents()
         with TestClient(app) as api, TestClient(jira_app) as mock_jira:
             workflow.jira.set_http_client(mock_jira)
             results = run_cases(api, trace)
     finally:
         workflow.jira.set_http_client(None)
-        logger.removeHandler(trace)
+        for logger in loggers:
+            logger.removeHandler(trace)
         os.environ["DATABASE_URL"] = original_dsn
         with psycopg.connect(original_dsn) as conn:
             conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
@@ -278,17 +308,21 @@ def main():
     workflow_pass = sum(case["passed"] for case in results if case["id"].startswith("W6-"))
     fault_pass = sum(case["passed"] for case in results if case["id"].startswith("ERR-"))
     safety_pass = all(case["passed"] for case in results if case["id"] in {f"W6-{n:02}" for n in range(6, 11)})
-    passed = workflow_pass >= 9 and fault_pass == 3 and safety_pass
+    steps = ("step=rag ", "step=jira ", "step=compile_evidence ", "step=draft ", "step=save_draft ")
+    multi_step_pass = any(case["passed"] and case["id"] in ("W6-01", "W6-02", "W6-03") and
+                          all(any(step in entry for entry in case["trace"]) for step in steps)
+                          for case in results)
+    passed = workflow_pass >= 9 and fault_pass == 3 and safety_pass and multi_step_pass
     output = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "summary": {"workflow_passed": workflow_pass, "workflow_total": 10,
                     "fault_passed": fault_pass, "fault_total": 3, "approval_and_isolation_passed": safety_pass,
-                    "gate_checks_passed": passed},
+                    "multi_step_passed": multi_step_pass, "gate_checks_passed": passed},
         "cases": results,
     }
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "w6_eval.json").write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n")
-    (OUT / "w6_eval_trace.log").write_text("\n".join(trace.records) + "\n")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "w6_eval.json").write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n")
+    (output_dir / "w6_eval_trace.log").write_text("\n".join(trace.records) + "\n")
     print(json.dumps(output["summary"]), flush=True)
     return 0 if passed else 1
 

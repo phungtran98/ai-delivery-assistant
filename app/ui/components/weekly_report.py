@@ -1,6 +1,8 @@
 """Streamlit workspace for creating and reviewing project reports."""
 from collections import Counter
 from datetime import date, timedelta
+from typing import Any
+from difflib import unified_diff
 from html import escape
 import os
 import re
@@ -22,7 +24,9 @@ _ERRORS = {
     "report_version_changed": "The report has a newer version. Reload it before continuing.",
     "report_invalid_transition": "The report has changed status. Reload it before continuing.",
     "report_under_review": "This version is waiting for a PM decision.",
-    "report_pm_required": "Only the PM account can make a review decision.",
+    "report_revision_evidence_mismatch": "Cite saved evidence on each changed line and keep the calculated sprint totals.",
+    "report_pm_required": "Only the PM account can review or delete reports.",
+    "report_not_found": "This report is no longer available. Reload the report list.",
     "report_sources_unavailable": "The report sources are unavailable. Check Jira and the document index.",
 }
 
@@ -33,7 +37,6 @@ def _request(method, path, actor, payload=None):
         response = httpx.request(
             method, api + path, headers={
                 "Authorization": f"Bearer {demo_token(actor)}",
-                "X-Allowed-Project": actor.project_id,
             }, json=payload, timeout=120.0,
         )
         response.raise_for_status()
@@ -59,9 +62,37 @@ def _feedback(message):
     st.rerun()
 
 
+def _status_badge(status: str) -> str:
+    css = {
+        "draft": "weekly-status",
+        "awaiting_review": "weekly-status weekly-status-awaiting_review",
+        "approved": "weekly-status weekly-status-approved",
+        "rejected": "weekly-status weekly-status-rejected",
+    }[status]
+    return f'<span class="{css}">{escape(_STATUSES[status])}</span>'
+
+
+def _render_report_body(content: str, anchors: dict[str, str]) -> None:
+    text = _link_evidence(content, anchors).strip()
+    blocks = re.split(r"(?m)^## ", text)
+    if not blocks:
+        return
+    preamble = blocks.pop(0).strip()
+    if preamble:
+        st.markdown(preamble)
+    for block in blocks:
+        if not block.strip():
+            continue
+        title, _, body = block.partition("\n")
+        st.markdown(f"#### {title.strip()}")
+        if body.strip():
+            st.markdown(body.strip())
+
+
 def _generate(actor):
     today = date.today()
     week_start = today - timedelta(days=today.weekday())
+    st.markdown('<p class="ja-panel-title">Create draft</p>', unsafe_allow_html=True)
     with st.form("weekly_generate"):
         fields = st.columns(3)
         sprint_id = fields[0].number_input("Sprint", min_value=1, value=12, step=1)
@@ -75,7 +106,7 @@ def _generate(actor):
                 "period_start": start.isoformat(), "period_end": end.isoformat(),
             })
         if report is not None:
-            st.session_state[f"weekly_selected_{actor.project_id}"] = report["report_id"]
+            st.session_state.pop(f"weekly_member_panel_{actor.project_id}", None)
             _feedback("Draft generated.")
 
 
@@ -84,6 +115,8 @@ def _action(actor, current, action, reason=None):
         "version": current["version"], "action": action, "reason": reason,
     })
     if result is not None:
+        if actor.role == "member" and action == "submit":
+            st.session_state.pop(f"weekly_member_panel_{actor.project_id}", None)
         if actor.role == "pm" and action in ("approve", "reject"):
             st.session_state[f"weekly_show_decision_{actor.project_id}"] = current["report_id"]
         messages = {
@@ -95,34 +128,34 @@ def _action(actor, current, action, reason=None):
         _feedback(messages[action])
 
 
-def _review_controls(actor, report, sent):
-    status = report["status"]
-    if status != "awaiting_review":
-        with st.expander("Edit report"):
-            key = f'weekly_editor_{report["report_id"]}_{report["version"]}'
-            with st.form(key):
-                content = st.text_area("Draft text", value=report["content"], height=320, key=f"{key}_text")
-                save = st.form_submit_button("Save revision")
-            if save:
-                response = _request("PATCH", f'/reports/{report["report_id"]}', actor, {
-                    "version": report["version"], "content": content,
-                })
-                if response is not None:
-                    _feedback(f'Report saved as v{response["version"]}.')
+def _edit_report(actor, report):
+    key = f'weekly_editor_{report["report_id"]}_{report["version"]}'
+    with st.form(key):
+        content = st.text_area("Draft text", value=report["content"], height=320, key=f"{key}_text")
+        save = st.form_submit_button("Save revision")
+    if save:
+        response = _request("PATCH", f'/reports/{report["report_id"]}', actor, {
+            "version": report["version"], "content": content,
+        })
+        if response is not None:
+            _feedback(f'Report saved as v{response["version"]}.')
 
-    if status == "draft" and st.button("Submit for review", type="primary"):
+
+def _review_controls(actor, report, sent, action):
+    status = report["status"]
+    if actor.role == "pm" and status == "draft" and st.button("Submit for review", type="primary"):
         _action(actor, report, "submit")
 
     if status == "awaiting_review":
-        if actor.role == "pm":
-            with st.form("weekly_pm_decision"):
+        if actor.role == "pm" and action == "decide":
+            with st.form(f'weekly_pm_decision_{report["report_id"]}_{report["version"]}'):
                 note = st.text_input("Review note", placeholder="Explain the decision or what needs revision")
                 left, right = st.columns(2)
                 approve = left.form_submit_button("Approve", type="primary")
                 reject = right.form_submit_button("Reject")
             if approve or reject:
                 _action(actor, report, "approve" if approve else "reject", note.strip() or None)
-        else:
+        elif actor.role == "member":
             st.info("Waiting for a PM decision. Switch to the PM demo account to review this version.")
 
     if status == "approved":
@@ -149,58 +182,130 @@ def _link_evidence(content, anchors):
     return _CITATIONS.sub(link, content)
 
 
+def _evidence_article(anchor: str, detail: str, passage: str) -> None:
+    st.markdown(
+        f'<article id="{anchor}" class="weekly-evidence" tabindex="-1">'
+        f'<small>{escape(detail)}</small>'
+        f'<p>{escape(passage)}</p></article>',
+        unsafe_allow_html=True,
+    )
+
+
 def _evidence(items, anchors):
-    st.subheader("Evidence")
+    st.markdown('<p class="ja-panel-title">Evidence</p>', unsafe_allow_html=True)
     if not items:
-        st.info("This version has no saved evidence.")
+        with st.container(border=True):
+            st.info("This version has no saved evidence.")
         return
-    for group, docs in (("Documents", True), ("Jira", False)):
-        sources = [item for item in items if ("doc_id" in item) == docs]
-        if not sources:
-            continue
-        st.markdown(f"**{group}**")
-        for item in sources:
-            ref = _evidence_ref(item)
-            if docs:
-                heading = f'{item["doc_id"]} · Chunk {item["chunk_index"]}'
-                detail = item["source_path"]
-                passage = item["passage"]
-            else:
-                heading = ref
-                detail = item["status"]
-                if item["due_date"]:
-                    detail += f' · Due {item["due_date"]}'
-                passage = item["blocker"] or ""
-            st.markdown(
-                f'<article id="{anchors[ref]}" class="weekly-evidence" tabindex="-1">'
-                f'<strong>{escape(heading)}</strong><small>{escape(detail)}</small>'
-                f'<p>{escape(passage)}</p></article>',
-                unsafe_allow_html=True,
-            )
+    jira = [item for item in items if "issue_key" in item]
+    docs = [item for item in items if "doc_id" in item]
+    with st.container(border=True):
+        if jira:
+            with st.expander(f"Jira · {len(jira)} issues", expanded=True):
+                for item in jira:
+                    ref = _evidence_ref(item)
+                    label = ref
+                    detail = item["status"]
+                    if item["due_date"]:
+                        detail += f' · Due {item["due_date"]}'
+                    lines = [f'Status: {item["status"]}']
+                    if item["due_date"]:
+                        lines.append(f'Due {item["due_date"]}')
+                    if item.get("blocker"):
+                        lines.append(f'Blocker: {item["blocker"]}')
+                    with st.expander(label, expanded=False):
+                        _evidence_article(anchors[ref], detail, "\n".join(lines))
+        if docs:
+            with st.expander(f"Documents · {len(docs)} sources", expanded=not jira):
+                for item in docs:
+                    ref = _evidence_ref(item)
+                    label = f'{item["doc_id"]} · chunk {item["chunk_index"]}'
+                    with st.expander(label, expanded=False):
+                        _evidence_article(anchors[ref], item["source_path"], item["passage"])
 
 
 def _summary(current, version, number, events):
-    st.subheader(f'{current["project_id"]} · Sprint {current["sprint_id"]}')
-    st.caption(f'{current["period_start"]} to {current["period_end"]} · v{number} · {_STATUSES[version["status"]]}')
-    submission = next((event for event in reversed(events)
-                       if event["version"] == number and event["action"] == "submitted"), None)
-    if submission:
-        st.caption(f'Submitted by {submission["actor_id"]} · {submission["occurred_at"]}')
-    missing = version["missing_sources"]
-    if missing or not version["evidence"]:
-        detail = ", ".join("project documents" if name == "rag" else "Jira" for name in missing)
-        st.warning(f"Sending is blocked for this version. Missing evidence: {detail or 'no sources saved'}.")
-    issues = [item for item in version["evidence"] if "issue_key" in item]
-    if "jira" not in missing and (issues or (current["generation_run_id"] and version["evidence"])):
-        metrics = sprint_health_evidence(issues, date.fromisoformat(current["period_end"]))
-        cards = st.columns(3)
-        cards[0].metric("Sprint issues", len(issues))
-        cards[1].metric("Overdue", len(metrics["overdue"]))
-        cards[2].metric("Blocked", len(metrics["blocked"]))
+    with st.container(border=True):
+        head, meta = st.columns([2, 1])
+        with head:
+            st.markdown(_status_badge(version["status"]), unsafe_allow_html=True)
+            st.markdown(
+                f'**{current["project_id"]} · Sprint {current["sprint_id"]}** · '
+                f'{current["period_start"]} – {current["period_end"]} · **v{number}**'
+            )
+            submission = next((event for event in reversed(events)
+                               if event["version"] == number and event["action"] == "submitted"), None)
+            if submission:
+                st.caption(f'Submitted by {submission["actor_id"]} · {submission["occurred_at"]}')
+        missing = version["missing_sources"]
+        issues = [item for item in version["evidence"] if "issue_key" in item]
+        with meta:
+            if "jira" not in missing and (issues or (current["generation_run_id"] and version["evidence"])):
+                metrics = sprint_health_evidence(issues, date.fromisoformat(current["period_end"]))
+                cards = st.columns(3)
+                cards[0].metric("Issues", len(issues))
+                cards[1].metric("Overdue", len(metrics["overdue"]))
+                cards[2].metric("Blocked", len(metrics["blocked"]))
+        if missing or not version["evidence"]:
+            detail = ", ".join("project documents" if name == "rag" else "Jira" for name in missing)
+            st.warning(f"Sending is blocked for this version. Missing evidence: {detail or 'no sources saved'}.")
+
+
+def _report_list(actor, reports, panel_key):
+    panel = st.session_state.get(panel_key)
+    st.markdown('<p class="ja-panel-title">Reports</p>', unsafe_allow_html=True)
+    panel_container = None
+    label_keys = Counter(
+        (report["sprint_id"], report["period_start"], report["period_end"]) for report in reports.values()
+    )
+    for report_id, report in reports.items():
+        status = report["status"]
+        with st.container(key=f"weekly-report-row-{report_id}"):
+            widths = [4, 1, 2, 1, 1] if actor.role == "pm" else [4, 1, 1, 2]
+            title, review, *remaining = st.columns(widths, gap="small", vertical_alignment="center")
+            edit, last = remaining[-2:]
+            with title:
+                period = (report["sprint_id"], report["period_start"], report["period_end"])
+                suffix = f" · #{escape(report_id[:8])}" if label_keys[period] > 1 else ""
+                st.markdown(
+                    f'<div class="weekly-list-heading"><strong>Sprint {report["sprint_id"]} · '
+                    f'v{report["version"]}</strong>{_status_badge(status)}</div>'
+                    f'<div class="weekly-list-period">{escape(report["period_start"])} – '
+                    f'{escape(report["period_end"])}{suffix}</div>',
+                    unsafe_allow_html=True,
+                )
+                if actor.role == "pm" and status == "draft":
+                    st.caption("Submit for review before approval.")
+            last_action = (
+                (last, "Delete", "delete", False) if actor.role == "pm"
+                else (last, "Submit for review", "submit", status != "draft")
+            )
+            actions = [(review, "Review", "review", False)]
+            if actor.role == "pm":
+                actions.append((remaining[0], "Approve / Reject", "decide", status != "awaiting_review"))
+            actions.extend((
+                (edit, "Edit", "edit", status == "awaiting_review"),
+                last_action,
+            ))
+            for column, label, action, disabled in actions:
+                selected = (report_id, action)
+                is_primary = panel == selected or action == "decide" or (
+                    actor.role == "member" and panel is None and action == "review"
+                )
+                column.button(
+                    label, key=f"weekly_{action}_{report_id}", disabled=disabled, width="stretch",
+                    type="primary" if not disabled and is_primary else "secondary",
+                    on_click=st.session_state.__setitem__, args=(panel_key, selected),
+                )
+            if panel and panel[0] == report_id:
+                panel_container = st.container(key="weekly-report-detail")
+
+    if panel_container is None:
+        return None, None, None
+    return panel[0], panel[1], panel_container
 
 
 def render_weekly_report():
-    st.header("Weekly report")
     controls = st.columns(2)
     project = controls[0].selectbox("Project", PROJECTS, index=1, key="weekly_project")
     role = controls[1].radio("Demo account", ["Member", "PM"], horizontal=True, key="weekly_role")
@@ -210,19 +315,18 @@ def render_weekly_report():
         st.success(message)
 
     if actor.role == "member":
-        with st.expander("Create a draft"):
-            _generate(actor)
+        _generate(actor)
     available = _request("GET", "/reports", actor)
     if available is None:
         return
 
-    selector_key = f"weekly_selected_{project}"
+    panel_key = f"weekly_{actor.role}_panel_{project}"
     if actor.role == "pm":
         pending = [item for item in available if item["status"] == "awaiting_review"]
         scope_key = f"weekly_scope_{project}"
         if decided := st.session_state.pop(f"weekly_show_decision_{project}", None):
             st.session_state[scope_key] = "all"
-            st.session_state[selector_key] = decided
+            st.session_state[panel_key] = (decided, "review")
         review_scope = st.radio(
             "Reports to show", ["pending", "all"], key=scope_key, horizontal=True,
             format_func=lambda value: f"Pending review ({len(pending)})" if value == "pending" else "All reports",
@@ -233,25 +337,74 @@ def render_weekly_report():
         return
 
     reports = {item["report_id"]: item for item in available}
-    if st.session_state.get(selector_key) not in reports:
-        st.session_state[selector_key] = next(iter(reports))
-    prefixes = Counter(key[:8] for key in reports)
-    selected = st.selectbox(
-        "Saved report", list(reports), key=selector_key,
-        format_func=lambda key: (
-            f'Sprint {reports[key]["sprint_id"]} · {reports[key]["period_start"]} to '
-            f'{reports[key]["period_end"]} · {_STATUSES[reports[key]["status"]]} · '
-            f'{key if prefixes[key[:8]] > 1 else key[:8]}'
-        ),
-    )
+    selected, action, detail = _report_list(actor, reports, panel_key)
+    if detail is not None:
+        with detail:
+            if action != "delete":
+                st.button(
+                    "Close", key="weekly_close_report_panel",
+                    on_click=st.session_state.pop, args=(panel_key, None),
+                )
+            _show_report_action(actor, reports[selected], action)
+
+
+def _show_report_action(actor, report, action):
+    selected = report["report_id"]
+    if action == "submit":
+        if report["status"] != "draft":
+            st.info("Only a draft can be submitted for review.")
+            return
+        with st.container(border=True):
+            st.markdown(f'**Submit Sprint {report["sprint_id"]} · v{report["version"]} for PM review?**')
+            st.caption(f'{report["period_start"]} – {report["period_end"]}')
+            if st.button("Confirm submission", type="primary", key=f"weekly_confirm_submit_{selected}_{report['version']}"):
+                _action(actor, report, "submit")
+        return
+    if action == "delete":
+        _confirm_report_deletion(actor, report)
+        return
+    _report_detail(actor, selected, action)
+
+
+def _confirm_report_deletion(actor, report):
+    report_id = report["report_id"]
+    version = report["version"]
+    panel_key = f"weekly_pm_panel_{actor.project_id}"
+    with st.container(key="weekly-delete-panel"):
+        message, cancel, confirm = st.columns([5, 1.25, 1.75], gap="small", vertical_alignment="center")
+        with message:
+            st.markdown(f'**Delete Sprint {report["sprint_id"]} · v{version}?**')
+            st.caption("The report will leave the list. Its audit history is retained.")
+        cancel.button(
+            "Cancel", key=f"weekly_cancel_delete_{report_id}", width="stretch",
+            on_click=st.session_state.pop, args=(panel_key, None),
+        )
+        if confirm.button(
+            "Delete report", key=f"weekly_delete_confirmed_{report_id}_{version}",
+            type="primary", width="stretch",
+        ):
+            if _request("DELETE", f"/reports/{report_id}?version={version}", actor) is not None:
+                st.session_state.pop(panel_key, None)
+                _feedback("Report deleted.")
+
+
+def _report_detail(actor, selected, action):
     history = _request("GET", f"/reports/{selected}/history", actor)
     if history is None:
         return
 
     current = history["report"]
+    if action == "edit":
+        if current["status"] == "awaiting_review":
+            st.info("This version is waiting for a PM decision.")
+        else:
+            with st.container(border=True):
+                st.markdown(f'**Edit Sprint {current["sprint_id"]} · v{current["version"]}**')
+                _edit_report(actor, current)
+        return
     versions = {item["version"]: item for item in history["versions"]}
     number = current["version"]
-    if len(versions) > 1:
+    if len(versions) > 1 and action != "decide":
         number = st.selectbox("Version", list(versions), format_func=lambda key: f"v{key}",
                               key=f'weekly_version_{selected}_{current["version"]}')
     version = versions[number]
@@ -259,26 +412,36 @@ def render_weekly_report():
 
     if number == current["version"]:
         sent = any(event["action"] == "sent" and event["version"] == number for event in history["events"])
-        _review_controls(actor, current, sent)
+        _review_controls(actor, current, sent, action)
+        if actor.role == "pm" and number - 1 in versions:
+            changes = unified_diff(
+                versions[number - 1]["content"].splitlines(), version["content"].splitlines(),
+                fromfile=f"v{number - 1}", tofile=f"v{number}", lineterm="",
+            )
+            with st.expander("Changes since previous version"):
+                st.code("\n".join(changes), language="diff")
 
     anchors = {_evidence_ref(item): f"weekly-evidence-{i}" for i, item in enumerate(version["evidence"], 1)}
     article, sources = st.columns([3, 2], gap="large")
     with article:
-        st.markdown(_link_evidence(version["content"], anchors))
+        with st.container(key="weekly-report-panel"):
+            st.markdown('<p class="ja-panel-title">Report</p>', unsafe_allow_html=True)
+            _render_report_body(version["content"], anchors)
     with sources:
         _evidence(version["evidence"], anchors)
 
     with st.expander("Review history", expanded=bool(history["events"])):
         if history["events"]:
-            st.table([
-                {
-                    "Version": f'v{event["version"]}',
-                    "Action": event["action"],
-                    "Account": event["actor_id"],
-                    "Time": event["occurred_at"],
-                    "Note": event["reason"] or "",
-                }
-                for event in history["events"]
-            ])
+            with st.container(key="weekly-review-history"):
+                st.table([
+                    {
+                        "Version": f'v{event["version"]}',
+                        "Action": event["action"],
+                        "Account": event["actor_id"],
+                        "Time": event["occurred_at"],
+                        "Note": event["reason"] or "",
+                    }
+                    for event in history["events"]
+                ])
         else:
             st.caption("No review actions yet.")

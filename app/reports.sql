@@ -29,7 +29,8 @@ ALTER TABLE reports
         CHECK (jsonb_typeof(missing_sources) = 'array');
 
 ALTER TABLE reports
-    ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0);
+    ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+    ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS report_versions (
     report_id UUID NOT NULL REFERENCES reports(report_id),
@@ -52,12 +53,16 @@ CREATE TABLE IF NOT EXISTS report_events (
     event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     report_id UUID NOT NULL,
     version INTEGER NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('revised', 'submitted', 'approved', 'rejected', 'sent')),
+    action TEXT NOT NULL,
     actor_id TEXT NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     reason TEXT,
     FOREIGN KEY (report_id, version) REFERENCES report_versions (report_id, version)
 );
+
+ALTER TABLE report_events DROP CONSTRAINT IF EXISTS report_events_action_check;
+ALTER TABLE report_events ADD CONSTRAINT report_events_action_check
+    CHECK (action IN ('created', 'revised', 'submitted', 'approved', 'rejected', 'sent', 'deleted'));
 
 CREATE UNIQUE INDEX IF NOT EXISTS report_send_once
 ON report_events (report_id, version) WHERE action = 'sent';
