@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Header, status
+from fastapi import FastAPI, HTTPException, Header, Query, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from app import report_workflow, reports
@@ -228,11 +228,37 @@ def create_report(request: ReportCreate, actor: Actor):
 def generate_report(request: ReportScope, actor: Actor):
     """Generate and save a weekly draft from project documents and sprint issues."""
     require_report_scope(actor, request.project_id, "generate")
+    return _generate_report(actor, scope=request)
+
+
+@app.post("/reports/{report_id}/regenerate", response_model=ReportResponse, tags=["Reports"])
+def regenerate_report(report_id: uuid.UUID, actor: Actor, version: int = Query(ge=1)):
+    """Refresh the sources and save a draft revision of an existing report."""
+    return _generate_report(actor, report_id=report_id, version=version)
+
+
+def _generate_report(actor, *, scope=None, report_id=None, version=None):
     run_id = uuid.uuid4()
     try:
-        return report_workflow.generate_draft(request, run_id, actor_id=actor.actor_id)
+        if report_id is None:
+            return report_workflow.generate_draft(scope, run_id, actor_id=actor.actor_id)
+        current = reports.find_report(report_id, actor.project_id)
+        if current is None:
+            raise reports.ReportNotFound()
+        if current.version != version:
+            raise reports.ReportConflict("report_version_changed")
+        scope = ReportScope(
+            project_id=current.project_id, sprint_id=current.sprint_id,
+            period_start=current.period_start, period_end=current.period_end,
+        )
+        return report_workflow.generate_draft(scope, run_id, actor_id=actor.actor_id, current=current)
+    except reports.ReportNotFound as exc:
+        raise HTTPException(status_code=404, detail="report_not_found") from exc
+    except reports.ReportConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except report_workflow.ReportSourcesUnavailable as exc:
-        raise HTTPException(status_code=503, detail={"error": "report_sources_unavailable", "run_id": str(run_id)}) from exc
+        error = "report_refresh_sources_incomplete" if report_id is not None else "report_sources_unavailable"
+        raise HTTPException(status_code=503, detail={"error": error, "run_id": str(run_id)}) from exc
     except LLMError as exc:
         raise HTTPException(status_code=STATUS[exc.kind], detail={"error": exc.kind, "run_id": str(run_id)}) from exc
     except (psycopg.Error, KeyError) as exc:

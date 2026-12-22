@@ -1,8 +1,11 @@
 import json
+import logging
 import os
 from openai import OpenAI, APITimeoutError, RateLimitError
 from pydantic import ValidationError
 from app.schemas import ReportSections, Summary
+
+logger = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -223,6 +226,9 @@ def generate_report_sections(system_prompt: str, evidence_json: str) -> ReportSe
         raise LLMError("upstream") from exc
 
     try:
-        return ReportSections.model_validate_json(response.choices[0].message.content or "")
+        content = response.choices[0].message.content
+        if os.environ.get("W6_LOG_LLM_PAYLOAD") == "1":
+            logger.info("step=llm_response payload=%s", json.dumps(content, ensure_ascii=False))
+        return ReportSections.model_validate_json(content or "")
     except (ValidationError, IndexError) as exc:
         raise LLMError("bad_output") from exc

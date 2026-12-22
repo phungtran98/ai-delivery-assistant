@@ -28,6 +28,13 @@ _ERRORS = {
     "report_pm_required": "Only the PM account can review or delete reports.",
     "report_not_found": "This report is no longer available. Reload the report list.",
     "report_sources_unavailable": "The report sources are unavailable. Check Jira and the document index.",
+    "report_refresh_sources_incomplete": "Refresh requires both Jira and indexed documents. The current version was kept.",
+}
+_REVISION_ERRORS = {
+    "sprint_totals": "Giữ nguyên dòng tổng số issue, quá hạn và bị chặn do hệ thống tính.",
+    "missing_citation": "Dòng đã sửa cần trích dẫn nguồn đã lưu.",
+    "unknown_citation": "Dòng đã sửa có mã trích dẫn không thuộc bằng chứng của phiên bản này.",
+    "unsupported_fact": "Ngày, mã issue hoặc trạng thái trong dòng đã sửa không khớp với nguồn trích.",
 }
 
 
@@ -51,6 +58,12 @@ def _request(method, path, actor, payload=None):
         if isinstance(detail, dict):
             detail = detail.get("error")
         message = _ERRORS.get(detail) if isinstance(detail, str) else None
+        if detail == "report_revision_evidence_mismatch":
+            reason = exc.response.headers.get("X-Report-Revision-Reason")
+            line = exc.response.headers.get("X-Report-Revision-Line")
+            message = _REVISION_ERRORS.get(reason, message)
+            if line:
+                message = f"Dòng {line}: {message}"
         st.error(message or f"The report request failed (HTTP {exc.response.status_code}).")
     except httpx.RequestError:
         st.error("The Delivery Assistant API is unavailable.")
@@ -72,21 +85,41 @@ def _status_badge(status: str) -> str:
     return f'<span class="{css}">{escape(_STATUSES[status])}</span>'
 
 
-def _render_report_body(content: str, anchors: dict[str, str]) -> None:
-    text = _link_evidence(content, anchors).strip()
-    blocks = re.split(r"(?m)^## ", text)
-    if not blocks:
-        return
+def _render_report_body(content: str, anchors: dict[str, str], issues: list[dict], as_of: date) -> None:
+    blocks = re.split(r"(?m)^## ", content.strip())
     preamble = blocks.pop(0).strip()
     if preamble:
-        st.markdown(preamble)
+        st.markdown(_link_evidence(preamble, anchors))
     for block in blocks:
         if not block.strip():
             continue
-        title, _, body = block.partition("\n")
-        st.markdown(f"#### {title.strip()}")
+        title, _, body = block.strip().partition("\n")
+        st.markdown(f"#### {title}")
+        if title == "Sprint tại ngày chốt" and issues:
+            refs = ", ".join(issue["issue_key"] for issue in issues)
+            body = body.rstrip().removesuffix(f" [{refs}]")
         if body.strip():
-            st.markdown(body.strip())
+            st.markdown(_link_evidence(body.strip(), anchors))
+        if title == "Sprint tại ngày chốt" and issues:
+            _sprint_issue_table(issues, as_of, anchors)
+
+
+def _sprint_issue_table(issues: list[dict], as_of: date, anchors: dict[str, str]) -> None:
+    health = sprint_health_evidence(issues, as_of)
+    overdue = {issue["issue_key"] for issue in health["overdue"]}
+    blocked = {issue["issue_key"] for issue in health["blocked"]}
+    with st.expander(f"Chi tiết Jira · {len(issues)} issue"):
+        with st.container(key="weekly-sprint-issues"):
+            st.table([
+                {
+                    "Issue": f'[{issue["issue_key"]}](#{anchors[issue["issue_key"]]})',
+                    "Trạng thái": issue["status"],
+                    "Hạn": issue["due_date"] or "—",
+                    "Quá hạn": "Có" if issue["issue_key"] in overdue else "—",
+                    "Bị chặn": "Có" if issue["issue_key"] in blocked else "—",
+                }
+                for issue in issues
+            ])
 
 
 def _generate(actor):
@@ -191,7 +224,7 @@ def _evidence_article(anchor: str, detail: str, passage: str) -> None:
     )
 
 
-def _evidence(items, anchors):
+def _evidence(items, anchors, content):
     st.markdown('<p class="ja-panel-title">Evidence</p>', unsafe_allow_html=True)
     if not items:
         with st.container(border=True):
@@ -199,6 +232,9 @@ def _evidence(items, anchors):
         return
     jira = [item for item in items if "issue_key" in item]
     docs = [item for item in items if "doc_id" in item]
+    cited_refs = {ref.strip() for group in _CITATIONS.findall(content) for ref in group.split(",")}
+    cited_docs = [item for item in docs if _evidence_ref(item) in cited_refs]
+    reference_docs = [item for item in docs if _evidence_ref(item) not in cited_refs]
     with st.container(border=True):
         if jira:
             with st.expander(f"Jira · {len(jira)} issues", expanded=True):
@@ -215,13 +251,24 @@ def _evidence(items, anchors):
                         lines.append(f'Blocker: {item["blocker"]}')
                     with st.expander(label, expanded=False):
                         _evidence_article(anchors[ref], detail, "\n".join(lines))
-        if docs:
-            with st.expander(f"Documents · {len(docs)} sources", expanded=not jira):
-                for item in docs:
-                    ref = _evidence_ref(item)
-                    label = f'{item["doc_id"]} · chunk {item["chunk_index"]}'
-                    with st.expander(label, expanded=False):
-                        _evidence_article(anchors[ref], item["source_path"], item["passage"])
+        if cited_docs:
+            _document_group(cited_docs, anchors, "Nguồn tài liệu đã trích", expanded=True)
+        if reference_docs:
+            _document_group(reference_docs, anchors, "Tài liệu tham khảo", expanded=False)
+
+
+def _document_group(items, anchors, title, *, expanded):
+    by_doc = {}
+    for item in items:
+        by_doc.setdefault(item["doc_id"], []).append(item)
+    with st.expander(f"{title} · {len(items)} đoạn", expanded=expanded):
+        for doc_id, chunks in by_doc.items():
+            with st.expander(f"{doc_id} · {len(chunks)} đoạn"):
+                for item in chunks:
+                    _evidence_article(
+                        anchors[_evidence_ref(item)], f'Đoạn {item["chunk_index"]} · {item["source_path"]}',
+                        item["passage"],
+                    )
 
 
 def _summary(current, version, number, events):
@@ -260,10 +307,20 @@ def _report_list(actor, reports, panel_key):
     )
     for report_id, report in reports.items():
         status = report["status"]
+        actions = [("Review", "review", 1.25)]
+        if actor.role == "pm" and status == "awaiting_review":
+            actions.append(("Approve / Reject", "decide", 2))
+        if status != "awaiting_review":
+            actions.append(("Edit", "edit", 1))
+        if actor.role == "pm":
+            actions.append(("Delete", "delete", 1))
+        elif status == "draft":
+            actions.append(("Submit for review", "submit", 2))
+
         with st.container(key=f"weekly-report-row-{report_id}"):
-            widths = [4, 1, 2, 1, 1] if actor.role == "pm" else [4, 1, 1, 2]
-            title, review, *remaining = st.columns(widths, gap="small", vertical_alignment="center")
-            edit, last = remaining[-2:]
+            title, *buttons = st.columns(
+                [4, *(width for _, _, width in actions)], gap="small", vertical_alignment="center",
+            )
             with title:
                 period = (report["sprint_id"], report["period_start"], report["period_end"])
                 suffix = f" · #{escape(report_id[:8])}" if label_keys[period] > 1 else ""
@@ -276,25 +333,14 @@ def _report_list(actor, reports, panel_key):
                 )
                 if actor.role == "pm" and status == "draft":
                     st.caption("Submit for review before approval.")
-            last_action = (
-                (last, "Delete", "delete", False) if actor.role == "pm"
-                else (last, "Submit for review", "submit", status != "draft")
-            )
-            actions = [(review, "Review", "review", False)]
-            if actor.role == "pm":
-                actions.append((remaining[0], "Approve / Reject", "decide", status != "awaiting_review"))
-            actions.extend((
-                (edit, "Edit", "edit", status == "awaiting_review"),
-                last_action,
-            ))
-            for column, label, action, disabled in actions:
+            for column, (label, action, _) in zip(buttons, actions):
                 selected = (report_id, action)
                 is_primary = panel == selected or action == "decide" or (
                     actor.role == "member" and panel is None and action == "review"
                 )
                 column.button(
-                    label, key=f"weekly_{action}_{report_id}", disabled=disabled, width="stretch",
-                    type="primary" if not disabled and is_primary else "secondary",
+                    label, key=f"weekly_{action}_{report_id}", width="stretch",
+                    type="primary" if is_primary else "secondary",
                     on_click=st.session_state.__setitem__, args=(panel_key, selected),
                 )
             if panel and panel[0] == report_id:
@@ -411,6 +457,16 @@ def _report_detail(actor, selected, action):
     _summary(current, version, number, history["events"])
 
     if number == current["version"]:
+        if action == "review":
+            with st.expander("Regenerate with latest data"):
+                st.caption("Reads Jira and indexed documents again. The new draft requires PM approval.")
+                if st.button("Generate new version", key=f"weekly_regenerate_{selected}_{number}"):
+                    with st.spinner("Refreshing Jira and project documents…"):
+                        refreshed = _request("POST", f"/reports/{selected}/regenerate?version={number}", actor)
+                    if refreshed is not None:
+                        if actor.role == "pm":
+                            st.session_state[f"weekly_show_decision_{actor.project_id}"] = selected
+                        _feedback(f'New draft v{refreshed["version"]} generated.')
         sent = any(event["action"] == "sent" and event["version"] == number for event in history["events"])
         _review_controls(actor, current, sent, action)
         if actor.role == "pm" and number - 1 in versions:
@@ -426,9 +482,10 @@ def _report_detail(actor, selected, action):
     with article:
         with st.container(key="weekly-report-panel"):
             st.markdown('<p class="ja-panel-title">Report</p>', unsafe_allow_html=True)
-            _render_report_body(version["content"], anchors)
+            issues = [item for item in version["evidence"] if "issue_key" in item]
+            _render_report_body(version["content"], anchors, issues, date.fromisoformat(current["period_end"]))
     with sources:
-        _evidence(version["evidence"], anchors)
+        _evidence(version["evidence"], anchors, version["content"])
 
     with st.expander("Review history", expanded=bool(history["events"])):
         if history["events"]:

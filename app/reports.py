@@ -6,7 +6,7 @@ from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from app.report_evidence import revision_supported
+from app.report_evidence import revision_error
 
 from app.schemas import (
     ReportAction, ReportActionResult, ReportCreate, ReportEdit, ReportEvent,
@@ -20,6 +20,13 @@ class ReportNotFound(Exception):
 
 class ReportConflict(Exception):
     pass
+
+
+class RevisionConflict(ReportConflict):
+    def __init__(self, reason: str, line: int | None):
+        super().__init__("report_revision_evidence_mismatch")
+        self.reason = reason
+        self.line = line
 
 
 def _connect():
@@ -122,6 +129,29 @@ def _check_version(row, version):
         raise ReportConflict("report_version_changed")
 
 
+def save_regenerated_draft(
+    current: ReportResponse, report: ReportCreate, *, actor_id: str, run_id: UUID,
+) -> ReportResponse:
+    with _connect() as conn:
+        row = _scoped_report(conn, current.report_id, current.project_id, lock=True)
+        _check_version(row, current.version)
+        if row["updated_at"] != current.updated_at:
+            raise ReportConflict("report_invalid_transition")
+        evidence = [item.model_dump(mode="json") for item in report.evidence]
+        new = conn.execute(
+            """
+            UPDATE reports SET content = %s, sources = %s, evidence = %s, generation_run_id = %s,
+                missing_sources = '[]'::jsonb, version = version + 1, status = 'draft',
+                updated_at = clock_timestamp()
+            WHERE report_id = %s RETURNING *
+            """,
+            (report.content, Jsonb(report.sources), Jsonb(evidence), run_id, current.report_id),
+        ).fetchone()
+        _snapshot(conn, current.report_id)
+        _event(conn, current.report_id, new["version"], actor_id, "revised", "Regenerated from current evidence")
+        return ReportResponse.model_validate(new)
+
+
 def delete_report(report_id: UUID, project_id: str, actor_id: str, version: int):
     with _connect() as conn:
         row = _scoped_report(conn, report_id, project_id, lock=True)
@@ -140,8 +170,8 @@ def edit_report(report_id: UUID, project_id: str, actor_id: str, edit: ReportEdi
             raise ReportConflict("report_under_review")
         if row["content"] == edit.content:
             return ReportResponse.model_validate(row)
-        if not revision_supported(row["content"], edit.content, row["evidence"]):
-            raise ReportConflict("report_revision_evidence_mismatch")
+        if error := revision_error(row["content"], edit.content, row["evidence"]):
+            raise RevisionConflict(*error)
         new = conn.execute(
             """
             UPDATE reports SET content = %s, version = version + 1, status = 'draft', updated_at = clock_timestamp()

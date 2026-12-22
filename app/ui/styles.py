@@ -318,7 +318,7 @@ def weekly_report_css() -> str:
     background: #912018;
     border-color: #912018;
   }}
-  .st-key-weekly-review-history table {{
+  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) table {{
     width: 100%;
     background: {CARD};
     border: 1px solid {BORDER};
@@ -327,21 +327,21 @@ def weekly_report_css() -> str:
     border-spacing: 0;
     overflow: hidden;
   }}
-  .st-key-weekly-review-history :is(th, td) {{
+  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) :is(th, td) {{
     border: 0;
     padding: 0.55rem 0.75rem;
     color: {TEXT};
     text-align: left;
     overflow-wrap: anywhere;
   }}
-  .st-key-weekly-review-history thead th {{
+  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) thead th {{
     background: #EAF1FB;
     font-weight: 650;
   }}
-  .st-key-weekly-review-history tbody :is(th, td) {{
+  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) tbody :is(th, td) {{
     border-top: 1px solid {BORDER};
   }}
-  .st-key-weekly-review-history tbody tr:nth-child(even) {{
+  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) tbody tr:nth-child(even) {{
     background: {BG};
   }}
   :is([data-testid="stNumberInput"], [data-testid="stDateInput"]) :is(input, button),

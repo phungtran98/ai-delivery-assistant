@@ -1,6 +1,7 @@
 """Build and persist a weekly draft from authorized RAG and Jira evidence."""
 import json
 import logging
+import os
 import time
 from collections.abc import Callable
 from typing import Literal, TypeVar
@@ -23,11 +24,11 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 SECTIONS = {
-    "progress": "Tiến độ",
-    "completed": "Việc đã xong",
-    "blockers": "Blocker",
+    "blockers": "Vướng mắc",
     "risks": "Rủi ro",
-    "next_actions": "Hành động tiếp theo",
+    "next_actions": "Việc cần làm tiếp",
+    "progress": "Tiến độ",
+    "completed": "Việc hoàn tất trong kỳ",
 }
 REPORT_PROMPT = """
 Soạn báo cáo tuần bằng tiếng Việt chỉ dựa trên bằng chứng JSON được cung cấp.
@@ -36,10 +37,12 @@ Trả về đúng một JSON object có các trường progress, completed, bloc
 next_actions, missing_facts. Năm trường đầu là danh sách các object
 {"text": "một nhận định ngắn", "refs": ["mã ref có trong bằng chứng"]}.
 missing_facts là danh sách chuỗi mô tả thông tin thiếu hoặc chưa chắc.
+- Viết mỗi ý trong một câu ngắn, đi thẳng vào dữ kiện. Giữ các mốc, quyết định, vướng mắc,
+  rủi ro và việc cần làm có căn cứ. Tránh lặp một dữ kiện ở nhiều mục.
 - Dùng mã ref nguyên văn cho từng nhận định. Nếu có tài liệu dự án, đưa vào báo cáo ít nhất một
   dữ kiện phù hợp từ tài liệu đó. Nếu hai nguồn mâu thuẫn, trích cả hai và nêu sự khác nhau.
-- Jira chỉ cho thấy trạng thái lúc chốt. Nếu ghi trạng thái, giữ nhãn gốc từ Jira (ví dụ Done).
-  Đừng kết luận issue đã xong trong tuần.
+- Jira chỉ có trạng thái hiện tại. Giữ nhãn gốc (ví dụ Done). Chỉ đưa việc vào mục
+  completed nếu nguồn xác nhận việc đó hoàn tất trong kỳ. Phân biệt mốc dự kiến và kết quả thực tế.
 - Mã issue, trạng thái và ngày trong một nhận định phải xuất hiện trong chính nguồn được trích.
   Bỏ chi tiết thiếu nguồn. Không lặp ngày bắt đầu/kết thúc của kỳ báo cáo trong phần nhận định.
 - Các chỉ số sprint do server tính và hiển thị; đừng tự tính hoặc lặp lại tổng số.
@@ -112,7 +115,9 @@ def _jira_evidence(scope: ReportScope) -> tuple[list[JiraEvidence], dict]:
     ], sprint_health_evidence(issues, scope.period_end)
 
 
-def generate_draft(scope: ReportScope, run_id: UUID, *, actor_id: str) -> ReportResponse:
+def generate_draft(
+    scope: ReportScope, run_id: UUID, *, actor_id: str, current: ReportResponse | None = None,
+) -> ReportResponse:
     docs = _read_source("rag", run_id, lambda: _document_evidence(scope))
     sprint = _read_source("jira", run_id, lambda: _jira_evidence(scope))
     issues, health = sprint if sprint is not None else ([], None)
@@ -125,6 +130,8 @@ def generate_draft(scope: ReportScope, run_id: UUID, *, actor_id: str) -> Report
 
     evidence = {evidence_ref(item): item for item in [*(docs or []), *issues]}
     if not evidence:
+        raise ReportSourcesUnavailable()
+    if current is not None and missing:
         raise ReportSourcesUnavailable()
 
     logger.info("report_run=%s step=compile_evidence documents=%d issues=%d missing_sources=%s",
@@ -140,6 +147,12 @@ def generate_draft(scope: ReportScope, run_id: UUID, *, actor_id: str) -> Report
     for attempt in (1, 2):
         started = time.perf_counter()
         try:
+            if os.environ.get("W6_LOG_LLM_PAYLOAD") == "1":
+                logger.info(
+                    "report_run=%s step=llm_request attempt=%d payload=%s",
+                    run_id, attempt,
+                    json.dumps({"system": REPORT_PROMPT, "user": context}, ensure_ascii=False),
+                )
             sections = generate_report_sections(REPORT_PROMPT, context)
             claims = [claim for section in SECTIONS for claim in getattr(sections, section)]
             cited = {ref for claim in claims for ref in claim.refs}
@@ -185,19 +198,24 @@ def generate_draft(scope: ReportScope, run_id: UUID, *, actor_id: str) -> Report
     for section, title in SECTIONS.items():
         lines.append(f"## {title}")
         signed_claims = [f"- {claim.text} [{', '.join(claim.refs)}]" for claim in getattr(sections, section)]
-        lines.extend(signed_claims or ["- Chưa có dữ kiện đủ để ghi nhận."])
+        lines.extend(signed_claims or ["- Chưa đủ thông tin."])
     lines.append("## Dữ kiện còn thiếu hoặc chưa chắc")
     lines.extend(f"- {fact}" for fact in sections.missing_facts)
     if health is not None:
-        lines.append("- Jira mock chỉ cung cấp trạng thái hiện tại, nên chưa xác định được ngày chuyển sang Done.")
+        lines.append("- Jira chỉ có trạng thái hiện tại, nên chưa xác định được việc hoàn tất trong kỳ.")
     if not sections.missing_facts and health is None:
         lines.append("- Thiếu dữ liệu Jira để xác nhận tình trạng sprint.")
 
-    snapshots = [item for ref, item in evidence.items() if ref in cited]
     sources = list(dict.fromkeys(
-        item.doc_id if isinstance(item, DocumentEvidence) else item.issue_key for item in snapshots
+        item.doc_id if isinstance(item, DocumentEvidence) else item.issue_key
+        for ref, item in evidence.items() if ref in cited
     ))
-    report = ReportCreate(**scope.model_dump(), content="\n\n".join(lines), sources=sources, evidence=snapshots)
-    saved = reports.save_draft(report, actor_id=actor_id, run_id=run_id, missing_sources=tuple(missing))
+    report = ReportCreate(
+        **scope.model_dump(), content="\n\n".join(lines), sources=sources, evidence=list(evidence.values()),
+    )
+    if current is None:
+        saved = reports.save_draft(report, actor_id=actor_id, run_id=run_id, missing_sources=tuple(missing))
+    else:
+        saved = reports.save_regenerated_draft(current, report, actor_id=actor_id, run_id=run_id)
     logger.info("report_run=%s step=save_draft outcome=ok report_id=%s", run_id, saved.report_id)
     return saved

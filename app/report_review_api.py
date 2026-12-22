@@ -32,7 +32,12 @@ def _storage_call(operation, *args, audit=None):
     except reports.ReportConflict as exc:
         if audit:
             logger.info("%s outcome=%s", audit, exc)
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        headers = {}
+        if isinstance(exc, reports.RevisionConflict):
+            headers["X-Report-Revision-Reason"] = exc.reason
+            if exc.line is not None:
+                headers["X-Report-Revision-Line"] = str(exc.line)
+        raise HTTPException(status_code=409, detail=str(exc), headers=headers) from exc
     except (psycopg.Error, KeyError) as exc:
         logger.error("report review storage error: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="report_storage_unavailable") from exc

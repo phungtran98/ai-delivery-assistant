@@ -34,26 +34,29 @@ def facts_supported(text: str, sources: list[DocumentEvidence | JiraEvidence]) -
     return True
 
 
-def revision_supported(previous: str, content: str, raw_evidence: list[dict]) -> bool:
+def revision_error(previous: str, content: str, raw_evidence: list[dict]) -> tuple[str, int | None] | None:
     old_lines = {line.strip() for line in previous.splitlines()}
     new_lines = {line.strip() for line in content.splitlines()}
     if {line for line in old_lines if _SPRINT_TOTALS.match(line)} - new_lines:
-        return False
+        return "sprint_totals", None
     if not raw_evidence:
-        return True
+        return None
     evidence = {}
     for raw in raw_evidence:
         item = DocumentEvidence.model_validate(raw) if "doc_id" in raw else JiraEvidence.model_validate(raw)
         evidence[evidence_ref(item)] = item
 
-    for line in new_lines - old_lines:
-        if not line or line.startswith("# "):
+    for number, raw_line in enumerate(content.splitlines(), 1):
+        line = raw_line.strip()
+        if line in old_lines or not line or line.startswith("# "):
             continue
         refs = [ref.strip() for group in _CITATIONS.findall(line) for ref in group.split(",")]
         if line.startswith("## ") and not refs:
             continue
-        if not refs or any(ref not in evidence for ref in refs):
-            return False
+        if not refs:
+            return "missing_citation", number
+        if any(ref not in evidence for ref in refs):
+            return "unknown_citation", number
         if not facts_supported(_CITATIONS.sub("", line), [evidence[ref] for ref in refs]):
-            return False
-    return True
+            return "unsupported_fact", number
+    return None

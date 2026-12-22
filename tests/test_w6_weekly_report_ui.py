@@ -27,10 +27,11 @@ def test_pm_opens_pending_queue_and_can_approve_same_version(monkeypatch):
     pending = {**SUMMARY, "report_id": PENDING, "status": "awaiting_review"}
     draft = {**SUMMARY, "report_id": DRAFT, "status": "draft"}
     version = {
-        **pending, "content": "Risk [PM-04:0]. Blocked [BETA-103].", "missing_sources": [],
+        **pending, "content": "## Sprint tại ngày chốt\n\nBlocked [BETA-103]. Risk [PM-04:0].", "missing_sources": [],
         "evidence": [
             {"doc_id": "PM-04", "chunk_index": 0, "source_path": "data/pm.txt", "passage": "Vendor webhook risk."},
             {"issue_key": "BETA-103", "status": "Blocked", "due_date": "2026-11-17", "blocker": "API contract."},
+            {"doc_id": "REQ-02", "chunk_index": 0, "source_path": "data/req.txt", "passage": "Reference material."},
         ],
     }
     actions = []
@@ -65,6 +66,13 @@ def test_pm_opens_pending_queue_and_can_approve_same_version(monkeypatch):
     app.button(key=f"weekly_decide_{PENDING}").click().run()
     assert not app.exception, app.exception
     assert [card.value for card in app.metric] == ["1", "1", "1"]
+    assert {"Nguồn tài liệu đã trích · 1 đoạn", "Tài liệu tham khảo · 1 đoạn"} <= {
+        panel.label for panel in app.expander
+    }
+    assert app.table[0].value.to_dict("records") == [
+        {"Issue": "[BETA-103](#weekly-evidence-2)", "Trạng thái": "Blocked", "Hạn": "2026-11-17",
+         "Quá hạn": "Có", "Bị chặn": "Có"},
+    ]
     approve = next(button for button in app.button if button.label == "Approve")
     approve.click().run()
     assert not app.exception, app.exception
@@ -72,7 +80,7 @@ def test_pm_opens_pending_queue_and_can_approve_same_version(monkeypatch):
     assert app.radio(key="weekly_scope_BETA").value == "all"
     assert app.session_state["weekly_pm_panel_BETA"] == (PENDING, "review")
     assert app.button(key=f"weekly_review_{DRAFT}").label == "Review"
-    assert app.button(key=f"weekly_decide_{DRAFT}").disabled
+    assert not any(button.key == f"weekly_decide_{DRAFT}" for button in app.button)
     app.button(key=f"weekly_delete_{PENDING}").click().run()
     assert not app.exception, app.exception
     delete_key = f"weekly_delete_confirmed_{PENDING}_1"
@@ -122,5 +130,5 @@ def test_member_opens_only_the_selected_report_action(monkeypatch):
     app.button(key=f"weekly_confirm_submit_{DRAFT}_1").click().run()
     assert not app.exception
     assert submitted == [{"version": 1, "action": "submit", "reason": None}]
-    assert app.button(key=f"weekly_edit_{DRAFT}").disabled
-    assert app.button(key=f"weekly_submit_{DRAFT}").disabled
+    assert not any(button.key == f"weekly_edit_{DRAFT}" for button in app.button)
+    assert not any(button.key == f"weekly_submit_{DRAFT}" for button in app.button)

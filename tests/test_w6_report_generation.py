@@ -69,9 +69,12 @@ def _sections(ref):
 
 
 def test_generate_saves_both_sources_and_jira_counts(workflow_io, monkeypatch):
+    other_chunk = {**DOC, "chunk_index": 1, "text": "Separate background information."}
+    monkeypatch.setattr(workflow, "search_similar", lambda *args, **kwargs: [DOC, other_chunk])
+
     def draft(prompt, context):
         evidence = json.loads(context)["evidence"]
-        assert [item["ref"] for item in evidence] == ["REQ-01:0", "ALPHA-103"]
+        assert [item["ref"] for item in evidence] == ["REQ-01:0", "REQ-01:1", "ALPHA-103"]
         return _sections("REQ-01:0")
 
     monkeypatch.setattr(workflow, "generate_report_sections", draft)
@@ -84,8 +87,42 @@ def test_generate_saves_both_sources_and_jira_counts(workflow_io, monkeypatch):
     assert draft["generation_run_id"]
     assert draft["sources"] == ["REQ-01", "ALPHA-103"]
     assert draft["evidence"][0]["passage"] == DOC["text"]
+    assert draft["evidence"][1]["passage"] == other_chunk["text"]
+    assert "[REQ-01:1]" not in draft["content"]
     assert "1 quá hạn và 1 đang bị chặn" in draft["content"]
     assert client.get(f'/reports/{draft["report_id"]}', headers=headers()).json() == draft
+
+
+def test_regenerate_uses_updated_sources_and_preserves_approval_if_incomplete(workflow_io, monkeypatch):
+    monkeypatch.setattr(workflow, "generate_report_sections", lambda prompt, context: _sections("REQ-01:0"))
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
+    assert response.status_code == 201
+    report_id = response.json()["report_id"]
+    old = next(iter(workflow_io.values())).model_copy(update={"status": "approved"})
+    workflow_io[old.report_id, old.project_id] = old
+    saved = []
+
+    def save(current, draft, *, actor_id, run_id):
+        assert current == old and actor_id == "alpha-member"
+        saved.append(draft)
+        return current.model_copy(update={**dict(draft), "status": "draft", "version": 2, "generation_run_id": run_id})
+
+    monkeypatch.setattr(reports, "save_regenerated_draft", save)
+    url = f"/reports/{report_id}/regenerate"
+    assert client.post(url, params={"version": 1}, headers=headers("BETA")).status_code == 404
+    assert client.post(url, params={"version": 2}, headers=headers()).status_code == 409
+    monkeypatch.setattr(workflow, "search_similar", lambda *args, **kwargs: [])
+    assert client.post(url, params={"version": 1}, headers=headers()).status_code == 503
+    assert not saved
+
+    updated_doc = {**DOC, "text": DOC["text"] + ". API contract confirmed."}
+    monkeypatch.setattr(workflow, "search_similar", lambda *args, **kwargs: [updated_doc])
+    response = client.post(url, params={"version": 1}, headers=headers())
+    assert response.status_code == 200
+    assert response.json()["report_id"] == report_id
+    assert response.json()["version"] == 2 and response.json()["status"] == "draft"
+    assert saved[0].evidence[0].passage == updated_doc["text"]
+    assert old.status == "approved" and old.evidence[0].passage == DOC["text"]
 
 
 def test_jira_timeout_retries_and_saves_explicit_partial_draft(workflow_io, monkeypatch):

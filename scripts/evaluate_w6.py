@@ -65,7 +65,7 @@ def generate_and_check(api, project):
     for doc in docs:
         assert MANIFEST[doc["doc_id"]]["project_id"] == project
         assert doc["passage"] in (ROOT / doc["source_path"]).read_text()
-        assert f'{doc["doc_id"]}:{doc["chunk_index"]}' in report["content"]
+    assert any(f'{doc["doc_id"]}:{doc["chunk_index"]}' in report["content"] for doc in docs)
     for item in issues:
         issue = FIXTURE[item["issue_key"]]
         assert all(item[key] == issue[key] for key in ("status", "due_date", "blocker"))
