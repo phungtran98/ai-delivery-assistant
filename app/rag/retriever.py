@@ -9,7 +9,8 @@ from openai import OpenAI
 def search_similar(
         query: str,
         project_id: str,
-        top_k: int = 5
+        top_k: int = 5,
+        *, timeout: int | None = None,
 ) -> list[dict]:
     """
     Search similar chunks with project filtering
@@ -30,7 +31,8 @@ def search_similar(
     base_url = os.environ["OPENAI_BASE_URL"]
     model = os.environ["EMBEDDING_MODEL"]
 
-    client = OpenAI(api_key=api_key, base_url=base_url)
+    api_options = {"timeout": timeout, "max_retries": 0} if timeout is not None else {}
+    client = OpenAI(api_key=api_key, base_url=base_url, **api_options)
 
     # Get query embedding
     try:
@@ -70,8 +72,13 @@ def search_similar(
     """
 
     try:
-        with psycopg.connect(db_url) as conn:
+        db_options = {}
+        if timeout is not None:
+            db_options = {"connect_timeout": timeout}
+        with psycopg.connect(db_url, **db_options) as conn:
             with conn.cursor() as cur:
+                if timeout is not None:
+                    cur.execute("SELECT set_config('statement_timeout', %s, true)", (str(timeout * 1000),))
                 cur.execute(sql, (
                     query_embedding,  # For similarity calculation
                     project_id,  # Filter: WHERE project_id = ...

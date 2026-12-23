@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>W6 — Báo cáo tuần &amp; PM duyệt · Mentor demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #fffdf9;
+      --surface: #ffffff;
+      --surface2: #f7f2ea;
+      --border: #e6ddd0;
+      --text: #3f3933;
+      --heading: #1c1917;
+      --muted: #6f6760;
+      --accent: #c2410c;
+      --accent-dim: rgba(194, 65, 12, 0.1);
+      --green: #15803d;
+      --green-dim: #dcfce7;
+      --amber: #b45309;
+      --member: #0369a1;
+      --pm: #7c3aed;
+      --shadow: 0 1px 3px rgba(28, 25, 23, 0.06), 0 8px 24px rgba(28, 25, 23, 0.05);
+      --radius: 12px;
+      --nav-h: 56px;
+    }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 20px); }
+  body {
+    margin: 0;
+    font-family: "DM Sans", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--text);
+    background: var(--bg);
+    background-image: radial-gradient(ellipse 90% 60% at 50% -10%, rgba(251, 191, 36, 0.12), transparent),
+      radial-gradient(ellipse 60% 40% at 100% 0%, rgba(194, 65, 12, 0.06), transparent);
+  }
+  code, .mono { font-family: "JetBrains Mono", monospace; font-size: 0.88em; }
+  nav.top {
+    position: sticky; top: 0; z-index: 100;
+    height: var(--nav-h);
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 24px;
+    background: rgba(255, 253, 249, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+    overflow-x: auto;
+  }
+  nav.top a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    padding: 8px 14px;
+    border-radius: 8px;
+    transition: color 0.2s, background 0.2s;
+  }
+  nav.top a:hover { color: var(--accent); background: var(--surface2); }
+  nav.top .brand {
+    color: var(--accent);
+    margin-right: 12px;
+    font-weight: 700;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 40px 24px 120px; }
+  header.hero {
+    margin-bottom: 48px;
+    padding: 40px;
+    background: linear-gradient(145deg, #fffefb 0%, #fff7ed 45%, #ffffff 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  header.hero .eyebrow {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 12px;
+  }
+  header.hero h1 {
+    margin: 0 0 16px;
+    font-size: clamp(1.75rem, 4vw, 2.35rem);
+    font-weight: 700;
+    color: var(--heading);
+    line-height: 1.2;
+  }
+  header.hero .lead { margin: 0; color: var(--muted); font-size: 1.05rem; max-width: 640px; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: 28px;
+  }
+  .stat {
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    text-align: center;
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+  }
+  .stat .num { font-size: 1.75rem; font-weight: 700; color: var(--green); }
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  section { margin-bottom: 64px; }
+  section > h2 {
+    font-size: 1.5rem;
+    color: var(--heading);
+    margin: 0 0 8px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--accent);
+    display: inline-block;
+  }
+  section > .section-desc { color: var(--muted); margin: 12px 0 28px; }
+  h3 {
+    font-size: 1.15rem;
+    color: var(--heading);
+    margin: 32px 0 16px;
+  }
+  h3.role-member::before { content: "◇ "; color: var(--member); }
+  h3.role-pm::before { content: "◇ "; color: var(--pm); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  code {
+    background: var(--surface2);
+    padding: 0.12em 0.4em;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    color: #9a3412;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+  th, td {
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { color: var(--heading); font-weight: 600; background: var(--surface2); }
+  tbody tr:hover td { background: rgba(247, 242, 234, 0.6); }
+  tr:last-child td { border-bottom: none; }
+  .pass { color: var(--green); font-weight: 600; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .badge-ok { background: var(--green-dim); color: var(--green); }
+  .badge-warn { background: #ffedd5; color: var(--amber); }
+  .badge-live { background: var(--accent-dim); color: var(--accent); }
+  .mermaid-wrap {
+    background: #fffcf7;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin: 20px 0;
+    overflow-x: auto;
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+  }
+  .trace-block {
+    background: #f9f6f1 !important;
+    border: 1px dashed var(--border);
+    box-shadow: none;
+  }
+  .mermaid { display: flex; justify-content: center; }
+  ol.steps { margin: 0; padding-left: 1.25rem; }
+  ol.steps li { margin-bottom: 12px; padding-left: 8px; }
+  ol.steps li strong { color: var(--heading); }
+  .scenario {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 16px;
+    padding: 20px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    align-items: start;
+  }
+  .scenario-num {
+    width: 48px; height: 48px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-weight: 700;
+    border-radius: 10px;
+    font-size: 1.1rem;
+  }
+  .scenario h4 { margin: 0 0 8px; color: var(--heading); font-size: 1.05rem; }
+  .scenario p { margin: 0 0 8px; font-size: 15px; }
+  .scenario .meta { font-size: 13px; color: var(--muted); }
+  .setup {
+    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px;
+  }
+  .setup a {
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+  }
+  .setup a:hover { border-color: var(--accent); background: #fff7ed; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    padding-top: 40px;
+    border-top: 1px solid var(--border);
+  }
+  @media print {
+    nav.top { position: static; }
+    .wrap { max-width: none; }
+    section { break-inside: avoid; }
+  }
+  </style>
+</head>
+<body>
+  <nav class="top" aria-label="Mục lục trang">
+    <span class="brand">W6</span>
+    <a href="#target">1. Target</a>
+    <a href="#results">2. Test results</a>
+    <a href="#schema">3. Schema DB</a>
+    <a href="#workflow">4. Workflow</a>
+    <a href="#demo">5. Demo</a>
+  </nav>
+
+  <div class="wrap">
+    <header class="hero">
+      <p class="eyebrow">AI Engineering Fast-Track V12 · Gate 3 · Tuần 6</p>
+      <h1>Báo cáo tuần có nguồn &amp; PM duyệt trước khi gửi</h1>
+      <p class="lead">
+        Feature <strong>F03</strong> (soạn nháp từ RAG + Jira mock) và <strong>F04</strong> (100% gửi qua duyệt PM).
+        Bản ghi tự động: <span class="mono">21/12/2026 (UTC+7)</span>.
+      </p>
+      <div class="stats">
+        <div class="stat"><div class="num">10/10</div><div class="lbl">Workflow eval</div></div>
+        <div class="stat"><div class="num">3/3</div><div class="lbl">Fault cases</div></div>
+        <div class="stat"><div class="num">30</div><div class="lbl">pytest W6</div></div>
+        <div class="stat"><div class="num">43</div><div class="lbl">Tổng ca auto</div></div>
+        <div class="stat"><div class="num">~5–9s</div><div class="lbl">Sinh nháp (fixture)</div></div>
+      </div>
+      <div class="setup">
+        <a href="http://127.0.0.1:8501/" target="_blank" rel="noopener">Streamlit</a>
+        <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noopener">FastAPI /docs</a>
+        <a href="http://127.0.0.1:8001/docs" target="_blank" rel="noopener">Jira mock</a>
+      </div>
+      <p style="font-size: 14px; color: var(--muted); margin: 14px 0 0;">
+        DB: <code class="mono">python app/rag/init_db.py</code> → <code class="mono">document_chunks</code> + <code class="mono">reports*</code>
+      </p>
+    </header>
+
+    <!-- 1. TARGET -->
+    <section id="target">
+      <h2>1. Target tuần này</h2>
+      <p class="section-desc">Đối chiếu đề slide V12 (W6) với phần đã triển khai trong repo.</p>
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <table>
+          <thead>
+            <tr><th>Tiêu chí đề bài</th><th>Ngưỡng</th><th>Kết quả</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Bản nháp báo cáo tuần từ <strong>tài liệu + Jira</strong>, có trích dẫn nguồn</td>
+              <td>F03</td>
+              <td><span class="pass">Đạt</span> — <code class="mono">POST /reports/generate</code>, evidence snapshot</td>
+            </tr>
+            <tr>
+              <td>≥ 3 bước nghiệp vụ trong <strong>một</strong> lần chạy</td>
+              <td>Trace</td>
+              <td><span class="pass">Đạt</span> — rag → jira → compile → draft → save (cùng <code class="mono">generation_run_id</code>)</td>
+            </tr>
+            <tr>
+              <td>Ca workflow end-to-end</td>
+              <td>≥ 9/10</td>
+              <td><span class="pass">10/10</span></td>
+            </tr>
+            <tr>
+              <td>Gửi / cập nhật dữ liệu qua duyệt PM</td>
+              <td>100%</td>
+              <td><span class="pass">Đạt</span> — send chỉ khi <code class="mono">approved</code> + evidence đủ</td>
+            </tr>
+            <tr>
+              <td>Ca lỗi bơm vào (fault injection)</td>
+              <td>3/3</td>
+              <td><span class="pass">3/3</span> — ERR-01, ERR-02, ERR-03</td>
+            </tr>
+            <tr>
+              <td>Thời gian sinh nháp MVP</td>
+              <td>≤ 2 phút</td>
+              <td><span class="pass">4,8–9,4 giây</span> trên fixture (W6-01…05)</td>
+            </tr>
+            <tr>
+              <td>PM xem, sửa phiên bản, duyệt, lịch sử</td>
+              <td>F04</td>
+              <td><span class="pass">Đạt</span> — Streamlit Weekly Report + PostgreSQL events</td>
+            </tr>
+            <tr>
+              <td>Cô lập project (zero leak)</td>
+              <td>Bắt buộc</td>
+              <td><span class="pass">W6-10</span> — cross-project → 404 / forbidden</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size: 15px; color: var(--muted); margin-top: 16px;">
+        Stack: Streamlit · FastAPI · PostgreSQL · pgvector · Jira mock (read-only) · LLM OpenAI-compatible.
+        Auth demo Bearer (<code class="mono">python -m app.report_auth</code>) — thay auth thật ở W7.
+      </p>
+    </section>
+
+    <!-- 2. RESULTS -->
+    <section id="results">
+      <h2>2. Result — run test case</h2>
+      <p class="section-desc">Tổng hợp lần chạy đã lưu trong evidence PR. Có thể chạy lại trước mentor.</p>
+
+      <h3>Tổng quan</h3>
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <table>
+          <thead>
+            <tr><th>Lớp kiểm thử</th><th>Số ca</th><th>Kết quả</th><th>Lệnh</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Eval runner W6 (integration + fault)</td>
+              <td><strong>13</strong></td>
+              <td><span class="pass">13/13 pass</span></td>
+              <td class="mono">python scripts/evaluate_w6.py</td>
+            </tr>
+            <tr>
+              <td>pytest W6 (API, generation, review, UI)</td>
+              <td><strong>30</strong></td>
+              <td><span class="pass">30 passed</span></td>
+              <td class="mono">pytest -q tests/test_w6_*.py</td>
+            </tr>
+            <tr>
+              <td><strong>Tổng tự động W6</strong></td>
+              <td><strong>43</strong></td>
+              <td><span class="pass">43/43</span></td>
+              <td>Artifact: <span class="mono">w6_eval.json</span>, <span class="mono">w6_eval_trace.log</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>13 ca eval (chi tiết)</h3>
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Ca</th><th>Nhóm</th><th>Giây</th><th>Ghi chú</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>W6-01</td><td>Generate ALPHA</td><td>Sinh nháp</td><td>7,95</td><td>10 issue, draft v1</td></tr>
+            <tr><td>W6-02</td><td>Generate BETA</td><td>Sinh nháp</td><td>7,65</td><td><span class="badge badge-live">Demo live</span> sprint 12</td></tr>
+            <tr><td>W6-03</td><td>Generate GAMMA</td><td>Sinh nháp</td><td>9,36</td><td>3 project kit</td></tr>
+            <tr><td>W6-04</td><td>Missing sprint facts</td><td>Sinh nháp</td><td>4,78</td><td>Sprint 999 → 0 issue</td></tr>
+            <tr><td>W6-05</td><td>Conflicting release dates</td><td>Sinh nháp</td><td>8,02</td><td>Giữ cả hai nguồn mâu thuẫn</td></tr>
+            <tr><td>W6-06</td><td>Approve and replay send</td><td>Review</td><td>0,08</td><td>Send idempotent</td></tr>
+            <tr><td>W6-07</td><td>Reject and block send</td><td>Review</td><td>0,05</td><td>409 sau reject</td></tr>
+            <tr><td>W6-08</td><td>New revision requires approval</td><td>Review</td><td>0,07</td><td>v2 → draft</td></tr>
+            <tr><td>W6-09</td><td>Block send before approval</td><td>Review</td><td>0,02</td><td>409 draft</td></tr>
+            <tr><td>W6-10</td><td>Block cross-project</td><td>Bảo mật</td><td>0,02</td><td>ALPHA ≠ BETA report</td></tr>
+            <tr><td>ERR-01</td><td>Jira timeout blocks send</td><td>Lỗi</td><td>5,63</td><td>missing_sources=jira</td></tr>
+            <tr><td>ERR-02</td><td>RAG error blocks send</td><td>Lỗi</td><td>7,48</td><td>missing_sources=rag</td></tr>
+            <tr><td>ERR-03</td><td>Invalid model citation</td><td>Lỗi</td><td>0,51</td><td>502, không ghi DB</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>pytest theo file</h3>
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <table>
+          <thead><tr><th>File</th><th>Số test</th><th>Phạm vi</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">test_w6_report_generation.py</td><td>10</td><td>Generate, partial draft, retry, 502/503</td></tr>
+            <tr><td class="mono">test_w6_reports.py</td><td>3</td><td>Scope project, validation</td></tr>
+            <tr><td class="mono">test_w6_report_review.py</td><td>4</td><td>PM-only, version conflict</td></tr>
+            <tr><td class="mono">test_w6_weekly_report_ui.py</td><td>6</td><td>Citations, PM queue, UI</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. SCHEMA -->
+    <section id="schema">
+      <h2>3. Định nghĩa schema — <code class="mono">reports</code> và bảng liên quan</h2>
+      <p class="section-desc">
+        W6 mở rộng PostgreSQL từ W3: sau khi có <code class="mono">document_chunks</code> (RAG), apply file
+        <code class="mono">app/reports.sql</code> để lưu nháp, phiên bản và lịch sử PM duyệt.
+      </p>
+
+      <h3>Bước setup schema (một lần / sau pull W6)</h3>
+      <div class="card mono" style="font-size: 14px;">
+        docker compose up -d db<br>
+        python app/rag/init_db.py &nbsp;<span style="color: var(--muted)"># schema.sql + reports.sql</span>
+      </div>
+      <p style="font-size: 15px; color: var(--muted);">
+        <code class="mono">init_db.py</code> chạy lần lượt
+        <code class="mono">app/rag/schema.sql</code> (pgvector, <code class="mono">document_chunks</code>) và
+        <code class="mono">app/reports.sql</code>. Script dùng <code class="mono">CREATE IF NOT EXISTS</code> /
+        <code class="mono">ADD COLUMN IF NOT EXISTS</code> để nâng cấp DB cũ không mất <code class="mono">report_id</code>.
+      </p>
+
+      <h3>Quan hệ ba bảng báo cáo</h3>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+erDiagram
+  reports ||--o{ report_versions : has
+  report_versions ||--o{ report_events : audit
+
+  reports {
+    uuid report_id PK
+    text project_id
+    int sprint_id
+    date period_start
+    date period_end
+    text content
+    jsonb sources
+    jsonb evidence
+    jsonb missing_sources
+    uuid generation_run_id
+    int version
+    text status
+    string created_at
+    string updated_at
+  }
+
+  report_versions {
+    uuid report_id FK
+    int version PK
+    text content
+    jsonb sources
+    jsonb evidence
+    jsonb missing_sources
+    text status
+    string created_at
+  }
+
+  report_events {
+    uuid event_id PK
+    uuid report_id FK
+    int version FK
+    text action
+    text actor_id
+    string occurred_at
+    text reason
+  }
+        </pre>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Bảng</th><th>Vai trò</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code class="mono">reports</code></td>
+              <td><strong>Đầu báo cáo hiện hành</strong> — nội dung, evidence, <code class="mono">status</code> và <code class="mono">version</code> đang mở trên UI/API.</td>
+            </tr>
+            <tr>
+              <td><code class="mono">report_versions</code></td>
+              <td><strong>Snapshot theo phiên bản</strong> — khóa <code class="mono">(report_id, version)</code>; PM duyệt đúng bản đã xem; sửa tạo vN+1.</td>
+            </tr>
+            <tr>
+              <td><code class="mono">report_events</code></td>
+              <td><strong>Nhật ký thao tác</strong> — <code class="mono">created</code>, <code class="mono">revised</code>, <code class="mono">submitted</code>, <code class="mono">approved</code>, <code class="mono">rejected</code>, <code class="mono">sent</code>, <code class="mono">deleted</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Cột chính &amp; ràng buộc (<code class="mono">reports.sql</code>)</h3>
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <table>
+          <thead>
+            <tr><th>Bảng / cột</th><th>Kiểu &amp; ràng buộc</th><th>Ghi chú</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="mono">reports.project_id</code></td>
+              <td><code class="mono">TEXT</code>, CHECK ∈ ALPHA, BETA, GAMMA</td>
+              <td>Cô lập project; khớp actor demo</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.period_*</code></td>
+              <td><code class="mono">DATE</code>, <code class="mono">period_end ≥ period_start</code></td>
+              <td>Kỳ báo cáo member chọn trên UI</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.content</code></td>
+              <td><code class="mono">TEXT</code>, không rỗng sau trim</td>
+              <td>Markdown nháp do LLM hoặc member sửa</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.sources</code></td>
+              <td><code class="mono">JSONB</code> array</td>
+              <td>Danh sách mã doc / issue_key trích dẫn</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.evidence</code></td>
+              <td><code class="mono">JSONB</code> array</td>
+              <td>Snapshot passage Jira/doc lúc tạo — grounding PM</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.missing_sources</code></td>
+              <td><code class="mono">JSONB</code> array</td>
+              <td>Ví dụ <code class="mono">["jira"]</code> khi timeout; chặn send</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.generation_run_id</code></td>
+              <td><code class="mono">UUID</code>, nullable</td>
+              <td>Trace pipeline Generate; nháp POST thủ công có thể null</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.status</code></td>
+              <td>CHECK: draft · awaiting_review · approved · rejected</td>
+              <td>State machine F04</td>
+            </tr>
+            <tr>
+              <td><code class="mono">reports.version</code></td>
+              <td><code class="mono">INTEGER &gt; 0</code></td>
+              <td>Trỏ phiên bản hiện hành; đồng bộ <code class="mono">report_versions</code></td>
+            </tr>
+            <tr>
+              <td><code class="mono">report_events</code> FK</td>
+              <td>→ <code class="mono">report_versions(report_id, version)</code></td>
+              <td>Sự kiện gắn đúng bản PM đã quyết định</td>
+            </tr>
+            <tr>
+              <td>Index <code class="mono">report_send_once</code></td>
+              <td>UNIQUE <code class="mono">(report_id, version)</code> WHERE action = sent</td>
+              <td>Một lần gửi mô phỏng / phiên bản (W6-06)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Phụ thuộc RAG (W3) — không nằm trong <code class="mono">reports.sql</code></h3>
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <table>
+          <thead><tr><th>Bảng</th><th>Mục đích với W6</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code class="mono">document_chunks</code></td>
+              <td>Embedding + <code class="mono">project_id</code> filter; Generate đọc tối đa 5 chunk làm evidence tài liệu.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size: 15px; color: var(--muted);">
+        Source trong repo: <code class="mono">app/reports.sql</code> · giao dịch lưu/sửa/review:
+        <code class="mono">app/reports.py</code>.
+      </p>
+    </section>
+
+    <!-- 4. WORKFLOW -->
+    <section id="workflow">
+      <h2>4. Workflow chi tiết</h2>
+      <p class="section-desc">Hai vai trên cùng tab <strong>Weekly Report</strong> (Streamlit), API FastAPI quyết định trạng thái và điều kiện gửi.</p>
+
+      <h3 class="role-member">Member — tạo và gửi duyệt báo cáo</h3>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart TB
+  M0([Member đăng nhập demo<br/>project BETA · role member])
+  M1[Chọn sprint + kỳ báo cáo]
+  M2[Bấm Generate draft]
+  M3[FastAPI: kiểm tra quyền project]
+  M4[RAG: tối đa 5 chunk trong project]
+  M5[Jira mock: issue theo sprint]
+  M6[Python: overdue / blocker / Done hiện tại]
+  M7[LLM soạn nháp + citation]
+  M8[Validate schema và mã nguồn]
+  M9[(Lưu v1 · status draft<br/>evidence snapshot)]
+  M10[Đọc nháp · mở citation PM-04 / BETA-103]
+  M11[Submit for review]
+  M12([awaiting_review])
+
+  M0 --> M1 --> M2 --> M3
+  M3 --> M4 --> M6
+  M3 --> M5 --> M6
+  M6 --> M7 --> M8 --> M9 --> M10
+  M10 --> M11 --> M12
+        </pre>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Bước Member</th><th>Hành vi hệ thống</th></tr></thead>
+          <tbody>
+            <tr><td>Generate draft</td><td>Một <code class="mono">generation_run_id</code>; trace: rag → jira → compile_evidence → draft → save_draft</td></tr>
+            <tr><td>Xem nguồn</td><td>Citation mở passage/issue đã lưu — không đọc lại file đĩa sau ingest</td></tr>
+            <tr><td>Ở trạng thái draft</td><td>Không Send; API → <code class="mono">report_approval_required</code> (W6-09)</td></tr>
+            <tr><td>Submit for review</td><td>Chỉ phiên bản hiện hành; event <code class="mono">submitted</code></td></tr>
+            <tr><td>Sửa nội dung</td><td>Tạo version mới ở <code class="mono">draft</code> (W6-08); bản đang chờ duyệt bị khóa sửa</td></tr>
+            <tr><td>Send (sau duyệt)</td><td>Chỉ khi PM đã approve và không <code class="mono">missing_sources</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="role-pm">PM — kiểm tra, duyệt, gửi mô phỏng</h3>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+stateDiagram-v2
+  [*] --> draft: Tạo hoặc sửa → vN mới
+  draft --> awaiting_review: Member submit
+  awaiting_review --> approved: PM Approve
+  awaiting_review --> rejected: PM Reject
+  approved --> draft: Member sửa → vN+1
+  rejected --> draft: Member sửa → vN+1
+  note right of approved: Send simulation ghi event sent\nversion vẫn approved
+        </pre>
+      </div>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+sequenceDiagram
+  participant Mem as Member
+  participant UI as Streamlit
+  participant API as FastAPI
+  participant DB as PostgreSQL
+
+  Mem->>UI: Submit for review
+  UI->>API: submit (bearer member)
+  API->>DB: status awaiting_review, event submitted
+
+  Note over UI: Đổi vai PM · Pending review
+  participant PM as PM
+  PM->>UI: Approve + nhận xét
+  UI->>API: approve (bearer pm)
+  API->>DB: approved, event approved
+
+  PM->>UI: Send approved report
+  UI->>API: send
+  API->>DB: event sent (một lần / version)
+        </pre>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Bước PM</th><th>Hành vi hệ thống</th></tr></thead>
+          <tbody>
+            <tr><td>Pending review</td><td>Danh sách báo cáo chờ; hiển thị version, chỉ số sprint, nguồn thiếu</td></tr>
+            <tr><td>Approve / Reject</td><td>Chỉ role <code class="mono">pm</code>; member gọi approve → 403</td></tr>
+            <tr><td>Đối chiếu evidence</td><td>Trích dẫn doc/issue → đúng snapshot trong DB</td></tr>
+            <tr><td>Send simulation</td><td>Ghi <code class="mono">sent</code>; gửi lại cùng version → cùng event (W6-06)</td></tr>
+            <tr><td>Review history</td><td>Chuỗi: created → submitted → approved → sent</td></tr>
+            <tr><td>Nháp thiếu nguồn</td><td>PM vẫn có thể approve; send bị 409 <code class="mono">report_evidence_incomplete</code> (ERR-01/02)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Trace (mentor đọc log)</h3>
+      <div class="card mono trace-block" style="font-size: 14px; line-height: 1.65;">
+        <div><span style="color: var(--accent)"># Sinh báo cáo</span> (W6-02)</div>
+        <div>report_run=4f3797b9-… step=rag outcome=ok</div>
+        <div>step=jira outcome=ok · compile_evidence documents=5 issues=10</div>
+        <div>step=draft duration_ms≈7000 · save_draft report_id=…</div>
+        <br>
+        <div><span style="color: var(--pm)"># Review</span></div>
+        <div>actor=beta-member action=submit outcome=ok</div>
+        <div>actor=beta-pm action=approve outcome=ok</div>
+        <div>actor=beta-member action=send outcome=ok</div>
+      </div>
+    </section>
+
+    <!-- 5. DEMO -->
+    <section id="demo">
+      <h2>5. Demo — run scenario</h2>
+      <p class="section-desc">
+        Khởi động: <code class="mono">docker compose up -d db</code> · <code class="mono">python app/rag/init_db.py</code> · mock Jira :8001 · API :8000 · Streamlit :8501.
+        Thời lượng gợi ý ~12 phút.
+      </p>
+
+      <div class="scenario">
+        <div class="scenario-num">1</div>
+        <div>
+          <h4>Tạo nháp BETA (F03)</h4>
+          <p>Weekly Report → <strong>Member · BETA</strong> → Sprint <strong>12</strong>, kỳ <strong>16–20/11/2026</strong> → <strong>Generate draft</strong>.</p>
+          <p class="meta">Mentor thấy: 10 issue, 2 Done, 4 quá hạn, 2 blocker · draft v1 · Eval: <strong>W6-02</strong></p>
+        </div>
+      </div>
+
+      <div class="scenario">
+        <div class="scenario-num">2</div>
+        <div>
+          <h4>Grounding — mở nguồn</h4>
+          <p><strong>Review</strong> → bấm <code class="mono">PM-04:0</code> (rủi ro webhook) và <code class="mono">BETA-103</code> (blocker).</p>
+          <p class="meta">Evidence là snapshot đã lưu cùng báo cáo</p>
+        </div>
+      </div>
+
+      <div class="scenario">
+        <div class="scenario-num">3</div>
+        <div>
+          <h4>Gate F04 — chưa duyệt thì không gửi</h4>
+          <p>Ở <code class="mono">draft</code>: không có nút gửi hợp lệ; nếu API → <strong>409</strong> <code class="mono">report_approval_required</code>.</p>
+          <p class="meta">Eval: <strong>W6-09</strong></p>
+        </div>
+      </div>
+
+      <div class="scenario">
+        <div class="scenario-num">4</div>
+        <div>
+          <h4>Member submit → PM approve</h4>
+          <p><strong>Submit for review</strong> → đổi <strong>PM</strong> → <strong>Pending review</strong> → <strong>Approve</strong>.</p>
+          <p class="meta">Eval: <strong>W6-06</strong> (chuỗi sự kiện)</p>
+        </div>
+      </div>
+
+      <div class="scenario">
+        <div class="scenario-num">5</div>
+        <div>
+          <h4>Send simulation + lịch sử</h4>
+          <p>PM: <strong>Send approved report</strong> → <strong>Review history</strong>: created → submitted → approved → sent.</p>
+          <p class="meta">Gửi lại cùng version = idempotent</p>
+        </div>
+      </div>
+
+      <div class="scenario">
+        <div class="scenario-num">6</div>
+        <div>
+          <h4>Sửa sau duyệt → duyệt lại</h4>
+          <p><strong>Edit</strong> → thêm <code class="mono">## Ghi chú bản sửa</code> → <strong>Save revision</strong> → v2 về <code class="mono">draft</code>.</p>
+          <p class="meta">Eval: <strong>W6-08</strong> · Tuỳ chọn: Changes since previous version (PM)</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 24px;">
+        <strong style="color: var(--heading);">Scenario chỉ trên eval / trace</strong> (không bơm live trừ khi mentor muốn)
+        <ul style="margin: 12px 0 0; padding-left: 1.25rem; color: var(--muted); font-size: 15px;">
+          <li><strong>W6-07</strong> — PM reject → send bị chặn</li>
+          <li><strong>W6-10</strong> — ALPHA không truy cập report BETA</li>
+          <li><strong>ERR-01 / ERR-02</strong> — thiếu nguồn, approve được, send 409</li>
+          <li><strong>ERR-03</strong> — model citation sai → 502, không lưu draft</li>
+        </ul>
+      </div>
+
+      <h3>Đóng buổi (30 giây)</h3>
+      <ol class="steps">
+        <li>Mở file <code class="mono">evidence/w6/w6_eval.json</code> hoặc chạy <code class="mono">python scripts/evaluate_w6.py --output-dir /tmp/w6-demo</code></li>
+        <li>Nhắc: <strong>13/13 eval</strong> + <strong>30 pytest</strong></li>
+      </ol>
+    </section>
+
+    <footer>
+      evidence/w6/w6_mentor_demo_page.html · Đồng bộ với W6_MENTOR_OVERVIEW.md · Fast-Track V12
+    </footer>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      themeVariables: {
+        primaryColor: "#fff7ed",
+        primaryTextColor: "#1c1917",
+        primaryBorderColor: "#c2410c",
+        lineColor: "#78716c",
+        secondaryColor: "#f7f2ea",
+        tertiaryColor: "#ffffff",
+        fontFamily: "DM Sans, system-ui, sans-serif"
+      },
+      flowchart: { curve: "basis" }
+    });
+  </script>
+</body>
+</html>
