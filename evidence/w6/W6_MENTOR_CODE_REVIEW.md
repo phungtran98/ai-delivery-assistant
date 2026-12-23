@@ -2,7 +2,18 @@
 
 **Phạm vi.** Nhánh `w6` tại commit `2533534`, so với `w5` tại `98892ac`. Đánh giá F03/F04 theo slide 32–33 của V12 và theo mức cần thiết cho một bài tập backend có LLM, PostgreSQL và Jira mock chỉ đọc. Hành động gửi trong W6 là mô phỏng. [Đề gốc V12](../../documents/TMA_AI_Engineering_Fast_Track_Member_Package_v12_Self_Learning_Ready.pptx) · [Hướng dẫn W6](../../assignments/W06_START_HERE.md)
 
-**Kết luận mentor.** Workflow demo chạy được và backend đã thực thi duyệt theo phiên bản. **Đề nghị sửa rồi review lại trước khi chốt Gate 3** vì quyền dự án chưa được thực thi nhất quán trên mọi API báo cáo và bằng chứng có thể được lưu tại đường tạo nháp mà chưa xác minh xuất xứ. Hai vấn đề này ảnh hưởng trực tiếp tới F03/F04. Mô hình danh tính của W6 có thể tiếp tục dùng tài khoản demo cục bộ trong bài tập, với điều kiện mọi route báo cáo áp dụng cùng một cơ chế kiểm tra danh tính và project phía server.
+**Kết luận mentor (bản gốc @ `2533534`).** Workflow demo chạy được và backend đã thực thi duyệt theo phiên bản. **Đề nghị sửa rồi review lại trước khi chốt Gate 3** vì quyền dự án chưa được thực thi nhất quán trên mọi API báo cáo và bằng chứng có thể được lưu tại đường tạo nháp mà chưa xác minh xuất xứ.
+
+**Trạng thái sau chỉnh (nhánh `w6` hiện tại).**
+
+| Phát hiện | Trạng thái |
+| --- | --- |
+| **1 · F04 bearer toàn API** | **Đã sửa** — `POST/GET /reports`, `/generate`, `/regenerate` dùng `require_report_actor`; test 401 (header-only), 403 cross-project. |
+| **2 · F03 nháp thủ công** | **Đã sửa** — `send` yêu cầu `generation_run_id` (chỉ bản sinh/regenerate); `POST /reports` vẫn lưu draft; lỗi `report_sources_unverified`. |
+| **3 · citation đúng mã sai nội dung** | **Giữ PM review** — chưa thêm validator ngày/release tự động (P2). |
+| **4 · `.env.example`** | **Đã bổ sung** `OPENAI_BASE_URL`, `EMBEDDING_MODEL`, `W6_MODEL`, `W6_REPORT_DEMO_SECRET`. |
+| **5 · test ranh giới** | **Một phần** — thêm test auth/send; eval W6-10 giữ nguyên. |
+| **6 · ingest vs file** | **Chưa làm** (P2 bổ trợ). |
 
 ## Đánh giá theo tiêu chí bài tập
 

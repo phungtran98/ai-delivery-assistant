@@ -1,32 +1,33 @@
 # Weekly Submission – W6
 
-**Feature** · F03 + F04 — Báo cáo tuần và phê duyệt của PM.
+**Feature** · F03 + F04 — Báo cáo tuần và phê duyệt PM (kèm audit Admin cho demo).
 
 **What I studied**
 
-- Điều phối workflow nhiều bước, retry có giới hạn và xử lý thiếu nguồn.
-- Gắn nhận định với bằng chứng RAG hoặc Jira và lưu bản chụp nguồn theo phiên bản.
-- Kiểm tra quyền và phê duyệt đúng phiên bản ở FastAPI.
+- Workflow nhiều bước (`generation_run_id`), retry có giới hạn, nháp thiếu nguồn và chặn gửi khi evidence không đủ.
+- RAG (corpus đã ingest) tách khỏi Jira; Python tính overdue/blocked; LLM chỉ soạn nội dung có citation.
+- Snapshot evidence theo phiên bản; regenerate tạo v2, không tự cập nhật v1 khi corpus đổi.
 
 **What I built**
 
-- Tạo báo cáo từ tài liệu và Jira mock. Python tính số liệu sprint, LLM soạn các mục có nguồn.
-- Xác định dự án từ Bearer demo cho toàn bộ Report API. Quyết định duyệt và từ chối yêu cầu vai trò PM.
-- Lưu phiên bản và sự kiện tạo, sửa, gửi duyệt, duyệt, từ chối và gửi mô phỏng. Phiên bản mới cần duyệt lại.
-- Kiểm tra dữ kiện có cấu trúc trong nội dung mới. UI hiển thị nguồn và thay đổi giữa các phiên bản cho PM.
+- `POST /reports/generate` và `regenerate`: rag → jira → compile_evidence → draft → save_draft; log `logs/ask.log`.
+- Report API với Bearer demo; PM approve/reject/send; member submit; kiểm tra citation khi sửa tay.
+- **Admin:** tra cứu report (UUID hoặc prefix), tab **Pipeline** (bảng step + filter) và **History** (review events + audit log).
+- Streamlit Weekly Report: Report ID trên list, dialog submit/approve với nút màu (approve xanh, reject/cancel đỏ).
+- Ba ca lỗi eval: ERR-01/02 thiếu nguồn vẫn draft nhưng chặn send; ERR-03 citation model sai → 502, không lưu DB.
 
-**How to run** · [Hướng dẫn khởi động và demo](w6_walkthrough.md).
+**How to run** · [w6_walkthrough.md](w6_walkthrough.md) · Demo mentor: [W6_DEMO_MENTOR.md](W6_DEMO_MENTOR.md), [W6_MENTOR_OVERVIEW.md](W6_MENTOR_OVERVIEW.md).
 
-**Results** · Workflow **10/10**, lỗi mô phỏng **3/3**, đủ điều kiện Gate 3 trong runner. **31 test offline** đạt, gồm W6 và regression W2/Jira. [Kết quả chi tiết và trace](W6_EVAL.md).
+**Results** · Eval runner: workflow **10/10**, lỗi mô phỏng **3/3** ([W6_EVAL.md](W6_EVAL.md), [w6_eval.json](w6_eval.json)). **37** pytest W6. Mentor P1: bearer toàn `/reports`, `send` cần `generation_run_id` ([W6_MENTOR_CODE_REVIEW.md](W6_MENTOR_CODE_REVIEW.md)).
 
 **Known failures / trade-offs**
 
-- Bearer được dùng với tài khoản demo cục bộ. Gửi báo cáo tạo sự kiện mô phỏng.
-- Server kiểm tra mã nguồn, ngày ISO, mã issue và trạng thái Jira ghi theo nhãn gốc. PM đối chiếu ý nghĩa của các nhận định còn lại với bằng chứng.
-- Báo cáo cũ giữ nguyên lịch sử. Sự kiện `created` được ghi cho báo cáo tạo sau cập nhật.
+- Auth demo (Bearer + `X-Allowed-Project` trên mock Jira); không thông báo PM khi corpus đổi sau submit — cần regenerate hoặc quy trình reject.
+- Báo cáo đã lưu giữ evidence snapshot; ingest doc mới không đụng v1 cho đến khi member regenerate.
+- Pipeline trace đọc `logs/ask.log` local (không phải log tập trung production).
 
 **Demo link** · Chờ đính kèm bản ghi.
 
 **PR link** · Điền khi mở PR.
 
-**Next action** · Quay demo theo hướng dẫn và đính kèm evidence vào PR tuần.
+**Next action** · Mở PR `w6` → `main`, đính kèm link eval và video demo (Member → PM → Admin pipeline).

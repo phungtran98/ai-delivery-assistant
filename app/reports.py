@@ -18,6 +18,12 @@ class ReportNotFound(Exception):
     pass
 
 
+class ReportLookupAmbiguous(Exception):
+    def __init__(self, candidates: list[UUID]):
+        self.candidates = candidates
+        super().__init__("report_lookup_ambiguous")
+
+
 class ReportConflict(Exception):
     pass
 
@@ -101,16 +107,63 @@ def _scoped_report(conn, report_id, project_id, *, lock=False):
     return row
 
 
+def _history_rows(conn, report_id: UUID) -> ReportHistory:
+    versions = conn.execute(
+        "SELECT * FROM report_versions WHERE report_id = %s ORDER BY version DESC", (report_id,),
+    ).fetchall()
+    events = conn.execute(
+        "SELECT * FROM report_events WHERE report_id = %s ORDER BY occurred_at, event_id", (report_id,),
+    ).fetchall()
+    return versions, events
+
+
 def report_history(report_id: UUID, project_id: str) -> ReportHistory:
     with _connect() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         row = _scoped_report(conn, report_id, project_id)
-        versions = conn.execute(
-            "SELECT * FROM report_versions WHERE report_id = %s ORDER BY version DESC", (report_id,),
+        versions, events = _history_rows(conn, report_id)
+    return ReportHistory.model_validate({"report": row, "versions": versions, "events": events})
+
+
+def resolve_report_lookup(query: str) -> tuple[UUID, Literal["id", "prefix"]]:
+    text = query.strip()
+    try:
+        report_id = UUID(text)
+    except ValueError:
+        report_id = None
+    with _connect() as conn:
+        if report_id is not None:
+            row = conn.execute(
+                "SELECT report_id FROM reports WHERE report_id = %s AND deleted_at IS NULL", (report_id,),
+            ).fetchone()
+            if row is None:
+                raise ReportNotFound()
+            return report_id, "id"
+        pattern = f"{text.lower()}%"
+        rows = conn.execute(
+            """
+            SELECT report_id FROM reports
+            WHERE deleted_at IS NULL AND report_id::text ILIKE %s
+            ORDER BY updated_at DESC LIMIT 6
+            """,
+            (pattern,),
         ).fetchall()
-        events = conn.execute(
-            "SELECT * FROM report_events WHERE report_id = %s ORDER BY occurred_at, event_id", (report_id,),
-        ).fetchall()
+    if not rows:
+        raise ReportNotFound()
+    if len(rows) > 1:
+        raise ReportLookupAmbiguous([row["report_id"] for row in rows])
+    return rows[0]["report_id"], "prefix"
+
+
+def report_history_by_id(report_id: UUID) -> ReportHistory:
+    with _connect() as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        row = conn.execute(
+            "SELECT * FROM reports WHERE report_id = %s AND deleted_at IS NULL", (report_id,),
+        ).fetchone()
+        if row is None:
+            raise ReportNotFound()
+        versions, events = _history_rows(conn, report_id)
     return ReportHistory.model_validate({"report": row, "versions": versions, "events": events})
 
 
@@ -194,6 +247,8 @@ _TRANSITIONS = {
 def _send_report(conn, row, actor_id, reason):
     if row["status"] != "approved":
         raise ReportConflict("report_approval_required")
+    if row["generation_run_id"] is None:
+        raise ReportConflict("report_sources_unverified")
     if row["missing_sources"] or not row["evidence"]:
         raise ReportConflict("report_evidence_incomplete")
     report_id, version = row["report_id"], row["version"]

@@ -222,8 +222,8 @@ review history. Restart FastAPI and Streamlit so both load the same demo key.
 
 Open **Weekly Report** in Streamlit. As **Member**, select a project, generate or
 open a saved report, and select **Submit for review**. Switch to **PM** in the
-same project, inspect the current version and its evidence, and approve or reject.
-**Send approved report (simulation)** records one send per approved version.
+same project, inspect the current version and its evidence, and confirm approval or rejection.
+After approval, the PM can use **Send approved report (simulation)** to record a single send for that version.
 **Review history** shows the account, version, decision and timestamp.
 Use these selectable demo identities in the local training environment.
 

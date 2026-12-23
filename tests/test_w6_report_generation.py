@@ -63,7 +63,7 @@ def workflow_io(monkeypatch):
 
 def _sections(ref):
     return ReportSections(
-        progress=[{"text": "Mốc release là 2026-12-10.", "refs": [ref]}],
+        progress=[{"text": "Planned release: 2026-12-10.", "refs": [ref]}],
         completed=[], blockers=[], risks=[], next_actions=[], missing_facts=[],
     )
 
@@ -89,8 +89,23 @@ def test_generate_saves_both_sources_and_jira_counts(workflow_io, monkeypatch):
     assert draft["evidence"][0]["passage"] == DOC["text"]
     assert draft["evidence"][1]["passage"] == other_chunk["text"]
     assert "[REQ-01:1]" not in draft["content"]
-    assert "1 quá hạn và 1 đang bị chặn" in draft["content"]
+    assert "# Weekly Status Report — ALPHA, Sprint 12" in draft["content"]
+    assert "Overdue: 1. Blocked: 1." in draft["content"]
     assert client.get(f'/reports/{draft["report_id"]}', headers=headers()).json() == draft
+
+
+def test_generated_report_keeps_current_done_separate_from_work_completed_in_period(workflow_io, monkeypatch):
+    done = {**ISSUE, "issue_key": "ALPHA-101", "status": "Done", "blocker": None}
+    monkeypatch.setattr(workflow.jira, "get_sprint_issues", lambda *args: [ISSUE, done])
+    monkeypatch.setattr(workflow, "generate_report_sections", lambda prompt, context: _sections("REQ-01:0"))
+
+    response = client.post("/reports/generate", json=SCOPE, headers=headers())
+    assert response.status_code == 201
+    content = response.json()["content"]
+    assert "Total issues: 2. Currently marked Done: 1. Overdue: 1. Blocked: 1." in content
+    assert "## Issues Currently Marked Done\n\n[ALPHA-101]" in content
+    assert "## Completed During the Reporting Period\n\n- Completion during the reporting period could not be verified." in content
+
 
 
 def test_regenerate_uses_updated_sources_and_preserves_approval_if_incomplete(workflow_io, monkeypatch):
@@ -140,8 +155,8 @@ def test_jira_timeout_retries_and_saves_explicit_partial_draft(workflow_io, monk
     draft = response.json()
     assert draft["missing_sources"] == ["jira"]
     assert draft["sources"] == ["REQ-01"]
-    assert "**Thiếu nguồn:** Jira" in draft["content"]
-    assert "## Sprint tại ngày chốt" not in draft["content"]
+    assert "**Missing sources:** Jira" in draft["content"]
+    assert "## Sprint Snapshot" not in draft["content"]
 
 
 def test_rag_failure_saves_only_jira_evidence(workflow_io, monkeypatch):
@@ -152,7 +167,7 @@ def test_rag_failure_saves_only_jira_evidence(workflow_io, monkeypatch):
         assert json.loads(context)["missing_sources"] == ["rag"]
         return ReportSections(
             progress=[], completed=[], risks=[], next_actions=[], missing_facts=[],
-            blockers=[{"text": "Issue đang chờ API contract.", "refs": ["ALPHA-103"]}],
+            blockers=[{"text": "The issue is waiting for the API contract.", "refs": ["ALPHA-103"]}],
         )
 
     monkeypatch.setattr(workflow, "search_similar", unavailable)
@@ -186,18 +201,18 @@ def test_partial_draft_falls_back_to_jira_when_model_output_is_invalid(workflow_
     report = response.json()
     assert report["missing_sources"] == ["rag"]
     assert report["sources"] == ["ALPHA-103"]
-    assert "Chưa có bản tóm tắt đã kiểm chứng" in report["content"]
+    assert "The report narrative is unavailable." in report["content"]
     assert "Mốc release" not in report["content"]
 
 
 @pytest.mark.parametrize(("text", "ref"), [
     ("Mốc release là 2026-12-11.", "REQ-01:0"),
-    ("ALPHA-999 đang chờ API.", "ALPHA-103"),
-    ("ALPHA-103 đang ở trạng thái Done.", "ALPHA-103"),
+    ("ALPHA-999 is waiting for the API.", "ALPHA-103"),
+    ("ALPHA-103 is marked Done.", "ALPHA-103"),
 ])
 def test_known_citation_does_not_validate_unsupported_facts(workflow_io, monkeypatch, text, ref):
     sections = ReportSections(progress=[
-        {"text": "Mốc release là 2026-12-10.", "refs": ["REQ-01:0"]},
+        {"text": "Planned release: 2026-12-10.", "refs": ["REQ-01:0"]},
         {"text": text, "refs": [ref]},
     ], completed=[], blockers=[], risks=[], next_actions=[], missing_facts=[])
     monkeypatch.setattr(workflow, "generate_report_sections", lambda *_: sections)

@@ -288,8 +288,23 @@ def weekly_report_css() -> str:
     gap: 0.3rem 0.6rem;
     color: {TEXT};
   }}
-  .weekly-list-heading .weekly-status {{ margin-bottom: 0; }}
+  .weekly-status {{
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: {JIRA_BLUE_SOFT};
+    color: #0747A6;
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 1.3;
+    white-space: nowrap;
+  }}
+  .weekly-status-awaiting_review {{ background: #FFF0C2; color: #704600; }}
+  .weekly-status-approved {{ background: #DCFCE7; color: #166534; }}
+  .weekly-status-rejected {{ background: #FEE4E2; color: #9F2017; }}
   .weekly-list-period {{ color: {MUTED}; font-size: 0.8rem; margin-top: 0.2rem; }}
+  .weekly-report-id {{ font-family: ui-monospace, monospace; font-size: 0.75rem; }}
   [class*="st-key-weekly-report-row-"] [data-testid="stButton"] button[kind="primary"] {{
     background: {JIRA_BLUE};
     border-color: {JIRA_BLUE};
@@ -298,6 +313,68 @@ def weekly_report_css() -> str:
   [class*="st-key-weekly-report-row-"] [data-testid="stButton"] button[kind="primary"]:hover {{
     background: #0047B2;
     border-color: #0047B2;
+  }}
+  [class*="st-key-weekly_decide_"] [data-testid="stButton"] button[kind="primary"] {{
+    background: {OK};
+    border-color: {OK};
+    color: {CARD};
+  }}
+  [class*="st-key-weekly_decide_"] [data-testid="stButton"] button[kind="primary"]:hover {{
+    background: #006644;
+    border-color: #006644;
+  }}
+  [class*="st-key-weekly_confirm_submit_"] [data-testid="stButton"] button[kind="primary"] {{
+    background: {JIRA_BLUE};
+    border-color: {JIRA_BLUE};
+    color: {CARD};
+  }}
+  [class*="st-key-weekly_confirm_submit_"] [data-testid="stButton"] button[kind="primary"]:hover {{
+    background: #0047B2;
+    border-color: #0047B2;
+  }}
+  :is(
+    [class*="st-key-weekly_decision_approve_"],
+    [class*="st-key-weekly_decision_approve_"] [data-testid="stButton"]
+  ) button[kind="primary"] {{
+    background: {OK} !important;
+    border-color: {OK} !important;
+    color: {CARD} !important;
+  }}
+  :is(
+    [class*="st-key-weekly_decision_approve_"],
+    [class*="st-key-weekly_decision_approve_"] [data-testid="stButton"]
+  ) button[kind="primary"]:hover {{
+    background: #006644 !important;
+    border-color: #006644 !important;
+  }}
+  :is(
+    [class*="st-key-weekly_decision_cancel_"],
+    [class*="st-key-weekly_confirm_cancel_"],
+    [class*="st-key-weekly_cancel_delete_"]
+  ) [data-testid="stButton"] button[kind="secondary"] {{
+    background: #FEF3F2;
+    border-color: #F04438;
+    color: #B42318;
+  }}
+  :is(
+    [class*="st-key-weekly_decision_cancel_"],
+    [class*="st-key-weekly_confirm_cancel_"],
+    [class*="st-key-weekly_cancel_delete_"]
+  ) [data-testid="stButton"] button[kind="secondary"]:enabled:is(:hover, :active) {{
+    background: #FEE4E2;
+    border-color: #D92D20;
+    color: #912018;
+  }}
+  [class*="st-key-weekly_decision_reject_"] [data-testid="stButton"] button {{
+    background: #D92D20;
+    border-color: #D92D20;
+    color: {CARD};
+    font-weight: 650;
+  }}
+  [class*="st-key-weekly_decision_reject_"] [data-testid="stButton"] button:enabled:is(:hover, :active) {{
+    background: #B42318;
+    border-color: #B42318;
+    color: {CARD};
   }}
   .st-key-weekly-report-detail {{
     border-top: 1px solid {BORDER};
@@ -318,7 +395,7 @@ def weekly_report_css() -> str:
     background: #912018;
     border-color: #912018;
   }}
-  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) table {{
+  .st-key-weekly-review-history table {{
     width: 100%;
     background: {CARD};
     border: 1px solid {BORDER};
@@ -327,21 +404,21 @@ def weekly_report_css() -> str:
     border-spacing: 0;
     overflow: hidden;
   }}
-  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) :is(th, td) {{
+  .st-key-weekly-review-history :is(th, td) {{
     border: 0;
     padding: 0.55rem 0.75rem;
     color: {TEXT};
     text-align: left;
     overflow-wrap: anywhere;
   }}
-  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) thead th {{
+  .st-key-weekly-review-history thead th {{
     background: #EAF1FB;
     font-weight: 650;
   }}
-  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) tbody :is(th, td) {{
+  .st-key-weekly-review-history tbody :is(th, td) {{
     border-top: 1px solid {BORDER};
   }}
-  :is(.st-key-weekly-review-history, .st-key-weekly-sprint-issues) tbody tr:nth-child(even) {{
+  .st-key-weekly-review-history tbody tr:nth-child(even) {{
     background: {BG};
   }}
   :is([data-testid="stNumberInput"], [data-testid="stDateInput"]) :is(input, button),
@@ -370,37 +447,48 @@ def weekly_report_css() -> str:
     color: {JIRA_BLUE};
   }}
   [data-testid="stMetricLabel"], [data-testid="stMetricValue"] {{ color: {TEXT}; }}
-  .weekly-evidence {{
-    background: {CARD}; color: {TEXT};
-    border: 1px solid {BORDER}; border-radius: 10px;
-    padding: .75rem .9rem; scroll-margin-top: 5rem;
+  .st-key-weekly-report-panel h4 {{ color: {TEXT}; font-size: 1.05rem; }}
+  .weekly-source-list {{
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+  }}
+  .weekly-source {{
+    min-width: 0;
+    margin: 0;
+  }}
+  .weekly-source[open] {{
+    flex-basis: 100%;
+  }}
+  .weekly-source summary {{
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.25rem 0.6rem;
+    cursor: pointer;
+    border: 1px solid #C2D1E5;
+    border-radius: 6px;
+    background: #F4F8FF;
+    color: #0747A6;
+    font-size: 0.8rem;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }}
-  .weekly-evidence:target {{ outline: 2px solid {JIRA_BLUE}; background: #EAF1FB; }}
-  .weekly-evidence small {{ display: block; color: #50617A; margin-top: .25rem; }}
-  .weekly-evidence p {{ white-space: pre-wrap; margin: .45rem 0 0; }}
-  .weekly-evidence p:empty {{ display: none; }}
-  [data-testid="stExpander"]:has(.weekly-evidence) summary {{
-    font-weight: 650;
+  .weekly-source summary:hover, .weekly-source[open] summary {{ background: #DEEBFF; }}
+  .weekly-source summary:focus-visible {{ outline: 2px solid {JIRA_BLUE}; outline-offset: 2px; }}
+  .weekly-source-body {{
+    margin-top: 0.35rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    background: #F8FAFD;
+    color: {TEXT};
+    max-height: 22rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 4rem;
   }}
-  .weekly-toolbar {{
-    background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px;
-    padding: 0.85rem 1rem 0.65rem; margin: 0.35rem 0 1rem;
-  }}
-  .weekly-status {{
-    display: inline-block; font-size: 0.74rem; font-weight: 650;
-    padding: 0.22rem 0.65rem; border-radius: 999px; margin-bottom: 0.35rem;
-    background: {JIRA_BLUE_SOFT}; color: {JIRA_BLUE};
-  }}
-  .weekly-status-awaiting_review {{ background: #FFFAE6; color: {WARN}; }}
-  .weekly-status-approved {{ background: #E3FCEF; color: {OK}; }}
-  .weekly-status-rejected {{ background: #FFEBE6; color: {DANGER}; }}
-  .weekly-report-body {{
-    background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px;
-    padding: 0.85rem 1rem; margin-bottom: 0.5rem;
-  }}
-  .weekly-report-body h4 {{
-    margin: 0 0 0.45rem; font-size: 0.95rem; color: {TEXT};
-  }}
+  .weekly-source-body small {{ display: block; color: #50617A; }}
+  .weekly-source-body p {{ white-space: pre-wrap; margin: 0.4rem 0 0; color: {TEXT}; }}
 </style>
 """

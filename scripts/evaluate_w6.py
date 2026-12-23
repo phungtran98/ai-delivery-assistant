@@ -69,7 +69,7 @@ def generate_and_check(api, project):
     for item in issues:
         issue = FIXTURE[item["issue_key"]]
         assert all(item[key] == issue[key] for key in ("status", "due_date", "blocker"))
-    assert "10 issue" in report["content"] and "4 quá hạn và 2 đang bị chặn" in report["content"]
+    assert "Total issues: 10." in report["content"] and "Overdue: 4. Blocked: 2." in report["content"]
     if project == "BETA":
         assert "BETA-103" in report["content"] and "BETA-107" in report["content"]
     return report
@@ -99,16 +99,16 @@ def approve(api, report):
 
 def missing_facts(api):
     report = generate(api, sprint=999)
-    assert not report["missing_sources"] and "Jira mock trả về danh sách rỗng" in report["content"]
+    assert not report["missing_sources"] and "Jira returned no issues for this sprint." in report["content"]
     assert not any("issue_key" in item for item in report["evidence"])
-    assert "Dữ kiện còn thiếu" in report["content"]
+    assert "## Data Gaps" in report["content"]
     return report
 
 
 def check_conflict(report):
     content = report["content"]
     assert "2026-12-10" in content and "2026-12-03" in content, "The two release dates must both be stated"
-    assert re.search(r"mâu thuẫn|khác nhau|khác biệt|chưa thống nhất|không nhất quán", content, re.I)
+    assert re.search(r"\bconflict\w*\b|\bdiscrepanc\w*\b|\bdiffer\w*\b|\binconsisten\w*\b|\bdisagree\w*\b", content, re.I)
     docs = [item for item in report["evidence"] if "doc_id" in item]
     for date in ("2026-12-10", "2026-12-03"):
         assert any(f"Planned release: {date}" in doc["passage"] and
@@ -132,9 +132,11 @@ def approve_and_send(api, source):
     report = copy_draft(api, source)
     assert action(api, report, "approve", 403)["detail"] == "report_pm_required"
     approve(api, report)
-    first = action(api, report, "send")
-    second = action(api, report, "send")
+    assert action(api, report, "send", 403)["detail"] == "report_pm_required"
+    first = action(api, report, "send", role="pm")
+    second = action(api, report, "send", role="pm")
     assert first["event"]["event_id"] == second["event"]["event_id"]
+    assert first["event"]["actor_id"] == "beta-pm"
     return check_events(api, report, ["submitted", "approved", "sent"])
 
 
@@ -142,7 +144,7 @@ def reject_and_block(api, source):
     report = copy_draft(api, source)
     action(api, report, "submit")
     assert action(api, report, "reject", role="pm")["report"]["status"] == "rejected"
-    assert action(api, report, "send", 409)["detail"] == "report_approval_required"
+    assert action(api, report, "send", 409, role="pm")["detail"] == "report_approval_required"
     return check_events(api, report, ["submitted", "rejected"])
 
 
@@ -156,8 +158,8 @@ def revise_and_block(api, source):
     revised = request(api, "PATCH", url, 200,
                       body={"version": 1, "content": "## Bản sửa eval\n\n" + report["content"]})
     assert (revised["version"], revised["status"]) == (2, "draft")
-    assert action(api, report, "send", 409)["detail"] == "report_version_changed"
-    assert action(api, report, "send", 409, version=2)["detail"] == "report_approval_required"
+    assert action(api, report, "send", 409, role="pm")["detail"] == "report_version_changed"
+    assert action(api, report, "send", 409, role="pm", version=2)["detail"] == "report_approval_required"
     versions = history(api, report)["versions"]
     assert versions[1]["content"] == report["content"] and versions[1]["status"] == "approved"
     return check_events(api, report, ["submitted", "approved", "revised"])
@@ -165,7 +167,7 @@ def revise_and_block(api, source):
 
 def block_presend(api, source):
     report = copy_draft(api, source)
-    assert action(api, report, "send", 409)["detail"] == "report_approval_required"
+    assert action(api, report, "send", 409, role="pm")["detail"] == "report_approval_required"
     return check_events(api, report, [])
 
 
@@ -200,9 +202,9 @@ def unavailable_source(api, source):
     with patch(name, side_effect=exc) as failed:
         report = generate(api)
     assert failed.call_count == 2 and report["missing_sources"] == [source]
-    assert "**Thiếu nguồn:**" in report["content"]
+    assert "**Missing sources:**" in report["content"]
     approve(api, report)
-    assert action(api, report, "send", 409)["detail"] == "report_evidence_incomplete"
+    assert action(api, report, "send", 409, role="pm")["detail"] == "report_evidence_incomplete"
     result = check_events(api, report, ["submitted", "approved"])
     return {**result, "generation_run_id": report["generation_run_id"], "attempts": failed.call_count}
 

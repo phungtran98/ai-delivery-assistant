@@ -7,7 +7,13 @@ _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 _ISSUE_KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
 _STATUS = re.compile(r"\b(?:Done|In Progress|In Review|To Do|Blocked)\b")
 _CITATIONS = re.compile(r"\[([A-Z0-9,: -]+)\](?![\[(])")
-_SPRINT_TOTALS = re.compile(r"^\d+ issue, \d+ đang ở trạng thái Done, ")
+_SPRINT_TOTALS = re.compile(
+    r"^(?:\d+ issue, \d+ đang ở trạng thái Done, |Total issues: \d+\. Currently marked Done: \d+\.)"
+)
+
+
+def is_sprint_totals_line(line: str) -> bool:
+    return _SPRINT_TOTALS.match(line) is not None
 
 
 def evidence_ref(item: DocumentEvidence | JiraEvidence) -> str:
@@ -37,7 +43,7 @@ def facts_supported(text: str, sources: list[DocumentEvidence | JiraEvidence]) -
 def revision_error(previous: str, content: str, raw_evidence: list[dict]) -> tuple[str, int | None] | None:
     old_lines = {line.strip() for line in previous.splitlines()}
     new_lines = {line.strip() for line in content.splitlines()}
-    if {line for line in old_lines if _SPRINT_TOTALS.match(line)} - new_lines:
+    if {line for line in old_lines if is_sprint_totals_line(line)} - new_lines:
         return "sprint_totals", None
     if not raw_evidence:
         return None

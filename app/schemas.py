@@ -204,6 +204,27 @@ class ReportListItem(ReportScope):
     updated_at: datetime
 
 
+class ReportLookupResponse(BaseModel):
+    report_id: UUID
+    matched_by: Literal["id", "prefix"]
+
+
+class ReportPipelineStep(BaseModel):
+    step: str
+    outcome: str | None = None
+    attempt: int | None = None
+    duration_ms: float | None = None
+    detail: str | None = None
+
+
+class ReportPipelineLog(BaseModel):
+    generation_run_id: UUID | None
+    pipeline_steps: list[ReportPipelineStep] = Field(default_factory=list)
+    pipeline_lines: list[str]
+    history_lines: list[str] = Field(default_factory=list)
+    source: str = "logs/ask.log"
+
+
 class ReportActionResult(BaseModel):
     report: ReportResponse
     event: ReportEvent

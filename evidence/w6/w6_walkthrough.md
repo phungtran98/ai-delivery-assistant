@@ -21,10 +21,10 @@ Chạy ba dịch vụ sau ở ba terminal riêng.
 
 ## Trình diễn trên tab Weekly report
 
-1. Chọn **BETA → Member**, sprint **12**, kỳ **16–20/11/2026** rồi bấm **Generate draft**. Mở một trích dẫn để đối chiếu nhận định với đoạn tài liệu hoặc issue. Dữ liệu mẫu tại ngày chốt có 10 issue, 4 quá hạn và 2 blocker.
-2. Kiểm tra nút gửi chưa hiện ở bản `draft`. Ca **W6-09** kiểm tra trực tiếp qua API và nhận **409** với `report_approval_required`.
-3. Bấm **Submit for review**. Chuyển sang **BETA → PM**, mở báo cáo trong **Pending review**, đọc nội dung và các nguồn rồi bấm **Approve**.
-4. Bấm **Send approved report (simulation)**. Mở **Review history** và kiểm tra các sự kiện `created`, `submitted`, `approved`, `sent` có đúng phiên bản và tài khoản.
-5. Mở **Edit report**, thêm tiêu đề phụ `## Ghi chú bản sửa` và lưu. Bản v2 quay về `draft`. Gửi duyệt lại rồi mở **Changes since previous version** với tài khoản PM để đối chiếu.
+1. Chọn **BETA → Member**, sprint **12**, kỳ **16–20/11/2026** rồi bấm **Generate draft**. Bấm **Review** và mở trích dẫn `BETA-103` để xem snapshot của issue. Dữ liệu mẫu tại ngày chốt có 10 issue, 2 đang Done, 4 quá hạn và 2 blocker. Jira mock thiếu ngày chuyển sang Done để xác định việc hoàn tất trong kỳ.
+2. Kiểm tra nút gửi chưa hiện ở bản `draft`. Ca **W6-09** thử gửi bằng tài khoản PM qua API và nhận **409** với `report_approval_required`.
+3. Bấm **Submit for review → Confirm submission**. Chuyển sang **BETA → PM**, mở báo cáo trong **Pending review** để đọc nháp và nguồn. Bấm **Approve / Reject** rồi chọn **Confirm approval** trong hộp thoại.
+4. Giữ vai **PM** và bấm **Send approved report (simulation)**. Mở **Review history** và kiểm tra các sự kiện `created`, `submitted`, `approved`, `sent` có đúng phiên bản và tài khoản. Chuyển sang **Member** để kiểm tra chỉ còn thông tin trạng thái gửi.
+5. Bấm **Edit**, thêm tiêu đề phụ `## Ghi chú bản sửa` và bấm **Save revision**. Bấm **Review** để kiểm tra v2 quay về `draft` và cần duyệt lại. Nếu muốn trình bày phần đối chiếu bản sửa, mở **Changes since previous version** với tài khoản PM.
 
 Chạy `.venv/bin/python scripts/evaluate_w6.py --output-dir /tmp/w6-demo-eval` để kiểm tra lại toàn bộ workflow và các ca lỗi. Kết quả chạy nộp bài được ghi ở [W6_EVAL.md](W6_EVAL.md).

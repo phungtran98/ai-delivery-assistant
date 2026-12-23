@@ -12,7 +12,7 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 PROJECTS = ("ALPHA", "BETA", "GAMMA")
-ROLES = ("member", "pm")
+ROLES = ("member", "pm", "admin")
 _SECRET_NAME = "W6_REPORT_DEMO_SECRET"
 _bearer = HTTPBearer(auto_error=False, scheme_name="W6DemoBearer")
 
@@ -20,7 +20,7 @@ _bearer = HTTPBearer(auto_error=False, scheme_name="W6DemoBearer")
 @dataclass(frozen=True)
 class ReportActor:
     project_id: str
-    role: Literal["member", "pm"]
+    role: Literal["member", "pm", "admin"]
 
     @property
     def actor_id(self) -> str:

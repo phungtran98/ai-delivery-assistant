@@ -177,7 +177,7 @@ streamlit run app/ui/streamlit_app.py
 3. Chuyển sang **PM** cùng project, mở **Pending review**, đối chiếu phiên bản và nguồn, ghi nhận xét rồi bấm **Approve**. Sau đó bấm **Send approved report (simulation)**.
 4. Mở **Review history** để kiểm tra `submitted → approved → sent`. Thử sửa nội dung sau duyệt và quan sát bản mới về `draft`.
 
-Có thể thử riêng bước sinh bản nháp bằng Swagger ở [Reports](http://127.0.0.1:8000/docs#/Reports). Dùng `X-Allowed-Project: BETA` cho `POST /reports/generate` và `GET /reports/{report_id}`. Các API liệt kê báo cáo, xem lịch sử, sửa và thực hiện action dùng bearer token demo do server xác thực. [Hướng dẫn setup và JSON mẫu](../../README.md#w6-report-drafts)
+Có thể thử riêng bước sinh bản nháp bằng Swagger ở [Reports](http://127.0.0.1:8000/docs#/Reports). **Mọi** route `/reports/*` cần **Bearer demo** (`python -m app.report_auth` tạo `W6_REPORT_DEMO_SECRET`). `project_id` trong body phải khớp project trong token. Header `X-Allowed-Project` chỉ còn cho `/ask` và `/search`, không thay bearer báo cáo. [Hướng dẫn setup](../../README.md#w6-report-drafts)
 
 ## 5. Đọc kết quả eval
 
