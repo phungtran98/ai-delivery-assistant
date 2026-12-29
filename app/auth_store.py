@@ -87,9 +87,11 @@ def sign_in_with_password(username: str, password: str) -> tuple[ReportActor, st
 
 
 def actor_from_access_token(token: str) -> ReportActor | None:
+    if not os.environ.get("DATABASE_URL"):
+        return None
     digest = hashlib.sha256(token.encode()).hexdigest()
     try:
-        with _conn() as db, db.cursor() as cur:
+        with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=3) as db, db.cursor() as cur:
             cur.execute(
                 """
                 SELECT u.user_id, u.actor_id, u.project_id, u.role, u.audit_projects
