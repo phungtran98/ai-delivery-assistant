@@ -50,7 +50,15 @@ ROOT = Path(__file__).resolve().parent.parent
 CASES_FILE = ROOT / "data/w2/meeting_cases.json"
 DEMO_PAGE = Path(__file__).resolve().parent / "static/demo.html"
 WORKSPACE = DEMO_PAGE.parent / "workspace"
+SPA = Path(__file__).resolve().parent / "static" / "spa"
+_UI_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+}
 app.mount("/workspace-assets", StaticFiles(directory=WORKSPACE), name="workspace-assets")
+if (SPA / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=SPA / "assets"), name="spa-assets")
 
 # Bảng map lỗi sang HTTP theo mục "Việc cần chốt" trong checklist
 STATUS = {"timeout": 504, "rate_limit": 429, "upstream": 502, "bad_output": 502}
@@ -66,11 +74,13 @@ def deny_secret_request(question: str) -> None:
         raise HTTPException(403, "secret_request_denied")
 
 
+def _ui_index_dir() -> Path:
+    spa_index = SPA / "index.html"
+    return SPA if spa_index.is_file() else WORKSPACE
+
+
 def _workspace_page():
-    return FileResponse(WORKSPACE / "index.html", headers={
-        "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
-        "X-Content-Type-Options": "nosniff",
-    })
+    return FileResponse(_ui_index_dir() / "index.html", headers=_UI_HEADERS)
 
 
 _LOCAL_UI = """<!doctype html>

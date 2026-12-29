@@ -30,7 +30,7 @@ docker network inspect "$network" >/dev/null
 install -d -m 0755 "$config"
 candidate=$(mktemp "$config/Caddyfile.XXXXXX")
 trap 'rm -f "$candidate"' EXIT
-# HTTP chỉ dùng cho ACME và chuyển hướng. Reverse proxy chỉ phục vụ các route W7.
+# HTTPS → toàn bộ traffic W7 (SPA hiện tại + API, gồm /auth/sign-in và React /assets sau này).
 cat > "$candidate" <<EOF
 {
 	default_sni $ip
@@ -47,13 +47,7 @@ https://$ip {
 			disable_tlsalpn_challenge
 		}
 	}
-	@workspace path / /workspace-assets/* /healthz /readyz /session /search /ask /sprint-analysis /reports /reports/*
-	handle @workspace {
-		reverse_proxy api:8000
-	}
-	handle {
-		respond 404
-	}
+	reverse_proxy api:8000
 }
 EOF
 chmod 0644 "$candidate"

@@ -6,6 +6,9 @@ __pycache__/
 .DS_Store
 note.txt
 logs/
+web/node_modules/
+web/dist/
+app/static/spa/
 *.tfstate
 *.tfstate.*
 infra/staging/backend.hcl

@@ -28,7 +28,9 @@ async function api(path, {method = "GET", body, access = session} = {}) {
         ? "Username or password is incorrect."
         : "Session expired. Sign in again.",
       403: "Your account lacks permission for this action.",
-      404: "The requested report is unavailable in your project.",
+      404: path.startsWith("/auth/")
+        ? "Sign-in is unavailable on this server. Contact your administrator or use a newer deployment."
+        : "The requested report is unavailable in your project.",
       409: "This report action is unavailable for the current version or status.",
       422: "Check the supplied fields and try again.",
     };

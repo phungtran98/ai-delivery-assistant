@@ -66,6 +66,7 @@ if ! compose run --rm --no-deps api python -m app.rag.init_db >/dev/null 2>&1 ||
     echo "Database schema or synthetic document indexing failed"
     exit 4
 fi
+compose run --rm --no-deps api python -m app.auth_seed
 if ! compose up -d --wait --wait-timeout 90 ||
    ! curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8000/readyz >/dev/null; then
     rollback
