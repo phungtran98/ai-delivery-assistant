@@ -8,6 +8,8 @@ note.txt
 logs/
 *.tfstate
 *.tfstate.*
+infra/staging/backend.hcl
+infra/staging/backend.ci.hcl
 *.tfplan
 .terraform/
 *.auto.tfvars

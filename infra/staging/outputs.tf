@@ -27,3 +27,11 @@ output "staging_url" {
 output "public_ip_proxy_ssm_document" {
   value = try(aws_ssm_document.public_ip_proxy[0].name, null)
 }
+
+output "terraform_state_bucket" {
+  value = aws_s3_bucket.terraform_state.id
+}
+
+output "terraform_lock_table" {
+  value = aws_dynamodb_table.terraform_lock.name
+}

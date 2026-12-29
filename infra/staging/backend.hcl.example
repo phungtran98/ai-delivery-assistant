@@ -1,0 +1,9 @@
+# Sao chép thành backend.hcl (gitignore), điền account thật, rồi:
+#   terraform -chdir=infra/staging init -backend-config=backend.hcl
+# Lần đầu có state local: thêm -migrate-state (xem evidence/w7/W7_TERRAFORM_REMOTE_STATE.md).
+
+bucket         = "delivery-w7-staging-tfstate-000000000000"
+key            = "w7/staging/terraform.tfstate"
+region         = "ap-southeast-1"
+dynamodb_table = "delivery-w7-staging-tflock"
+encrypt        = true

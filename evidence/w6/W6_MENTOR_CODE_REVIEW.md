@@ -15,6 +15,8 @@
 | **5 · test ranh giới** | **Một phần** — thêm test auth/send; eval W6-10 giữ nguyên. |
 | **6 · ingest vs file** | **Chưa làm** (P2 bổ trợ). |
 
+**Demo (HTML + live).** Trang verdict/target/test một cột: [w6_mentor_demo_page.html](w6_mentor_demo_page.html) · [Preview trên GitHub (w6)](https://htmlpreview.github.io/?https://raw.githubusercontent.com/phungtran98/ai-delivery-assistant/w6/evidence/w6/w6_mentor_demo_page.html). Kịch bản bấm: [W6_DEMO_MENTOR.md](W6_DEMO_MENTOR.md).
+
 ## Đánh giá theo tiêu chí bài tập
 
 | Tiêu chí | Đánh giá | Căn cứ |

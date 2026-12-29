@@ -1,5 +1,7 @@
 # Demo W6 — Báo cáo tuần và PM duyệt
 
+**Trang HTML mentor** (target, eval, schema, workflow, scenario): [w6_mentor_demo_page.html](w6_mentor_demo_page.html).
+
 ## Khởi động
 
 Chạy từ thư mục repo với Python trong môi trường ảo đã cài `requirements.txt`. Cấu hình PostgreSQL và model trong `.env`.

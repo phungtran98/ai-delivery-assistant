@@ -6,7 +6,7 @@ terraform {
       version = "~> 6.0"
     }
   }
-  # W7 được quản lý từ một máy. Terraform dùng state local mặc định.
+  backend "s3" {}
 }
 
 provider "aws" {

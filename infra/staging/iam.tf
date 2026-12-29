@@ -101,6 +101,16 @@ resource "aws_iam_role_policy" "github" {
         "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage",
       ], Resource = aws_ecr_repository.app.arn },
       { Effect = "Allow", Action = "ssm:SendCommand", Resource = [aws_ssm_document.release.arn, aws_instance.app.arn] },
+      {
+        Effect   = "Allow",
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
+        Resource = [aws_s3_bucket.terraform_state.arn, "${aws_s3_bucket.terraform_state.arn}/*"],
+      },
+      {
+        Effect   = "Allow",
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"],
+        Resource = aws_dynamodb_table.terraform_lock.arn,
+      },
     ]
   })
 }

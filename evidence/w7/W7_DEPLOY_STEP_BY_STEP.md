@@ -83,7 +83,7 @@ aws sts get-caller-identity --profile ttphun --region ap-southeast-1
 
 | Hạng mục | Việc cần làm |
 |---|---|
-| State | Dùng local state trên máy quản lý Terraform. Giữ `infra/staging/terraform.tfstate` và sao lưu vào nơi riêng ngoài repo sau mỗi lần apply. Dùng cùng state cho các lần cập nhật và dọn hạ tầng. |
+| State | Remote state S3 + DynamoDB lock (`state.tf`). Migrate từ local một lần theo [W7_TERRAFORM_REMOTE_STATE.md](W7_TERRAFORM_REMOTE_STATE.md). Không commit `backend.hcl` / state file. |
 | Network | Dùng VPC/subnet đã chốt, route outbound qua internet gateway và một public IPv4 tự cấp. Security group chỉ mở cổng web cần thiết. Quản trị EC2 qua Systems Manager. |
 | EC2 và volume | Khai báo AMI ARM64, instance type, `cpu_credits=standard`, instance profile, cấu hình khởi tạo Docker và dữ liệu pgvector bền vững theo cấu hình chi phí thấp ở bước 0. Giải thích dữ liệu nào tồn tại khi thay instance. |
 | ECR | Tạo private repository cho image app. Giữ đủ image đã deploy để rollback. |
