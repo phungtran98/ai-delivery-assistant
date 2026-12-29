@@ -202,8 +202,8 @@ def test_staging_ui_uses_the_signed_in_identity(staging, monkeypatch):
     monkeypatch.setattr(httpx, "request", fake_request)
     page = AppTest.from_file(main.ROOT / "app/ui/streamlit_app.py", default_timeout=15).run()
     assert not page.exception and not calls
-    page.text_input[0].input("alpha-pm")
-    page.text_input[1].input("training-password-1")
+    page.text_input[0].input("phu")
+    page.text_input[1].input("123456789")
     page.button[0].click().run()
     assert not page.exception
     assert "Documents" not in page.radio[0].options
