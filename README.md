@@ -263,7 +263,7 @@ terraform fmt -check -recursive infra
 
 The first command builds the local image. The smoke script creates an isolated Compose project, initializes pgvector and a synthetic fixture, checks the HTML and authenticated API, and removes its temporary containers and volume. The security command verifies all ten fixture cases and the last command checks HCL formatting.
 
-Follow the [EC2 deployment checklist](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md). Bootstrap the S3 state bucket once with `infra/bootstrap`, then set the bucket and region in a local copy of `infra/staging/backend.hcl.example`. Initialize and plan `infra/staging` in the approved account. The initial private plan leaves `staging_hostname` empty and the web listener bound to the EC2 loopback address.
+Follow the [EC2 deployment checklist](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md) to initialize and plan `infra/staging` from the Terraform operator's machine. After an apply, keep `infra/staging/terraform.tfstate` on that machine and maintain a private backup outside Git. Later changes and cleanup use that same state. GitHub Actions validates Terraform and deploys the tested image independently of the local state. The initial private plan leaves `staging_hostname` empty and the web listener bound to the EC2 loopback address.
 
 Put `OPENAI_BASE_URL` (HTTPS), `OPENAI_MODEL`, `OPENAI_API_KEY`, `POSTGRES_PASSWORD`, `W7_JIRA_SERVICE_TOKEN` and `W7_ACCOUNTS_JSON` under the `/delivery/w7/` SSM Parameter Store prefix. Use Standard SecureString for credentials. Set optional model overrides, embedding model and prices as needed. The EC2 release script derives the database URL and initializes schema and the synthetic index with the deployed image.
 

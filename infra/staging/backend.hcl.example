@@ -1,5 +1,0 @@
-bucket       = "delivery-w7-state-000000000000-ap-southeast-1"
-key          = "delivery/w7/staging.tfstate"
-region       = "ap-southeast-1"
-encrypt      = true
-use_lockfile = true

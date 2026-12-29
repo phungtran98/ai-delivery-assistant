@@ -25,12 +25,12 @@ aws sts get-caller-identity --profile ttphun --region ap-southeast-1
 ### Cấu hình ưu tiên chi phí thấp
 
 - [ ] Chọn một EC2 Graviton `t4g.small` (2 GiB RAM) trong region hỗ trợ nếu tài khoản còn giờ trial. AWS công bố tối đa 750 giờ compute cộng dồn mỗi tháng đến 31/12/2027 UTC. Chọn CPU credits `standard` để tránh phí CPU credits vượt mức. Nếu trial không áp dụng, đo mức sử dụng RAM và chỉ chọn `t4g.micro` nếu chạy ổn cả ba luồng demo. [EC2 T4g và trial](https://aws.amazon.com/ec2/instance-types/t4/) · [Điều kiện trial](https://aws.amazon.com/ec2/faqs/)
-- [ ] Chạy một public subnet và một địa chỉ IPv4 tự cấp. Dùng Caddy trên EC2 và subdomain DNS sẵn có. Hạ tầng W7 gồm EC2, EBS, ECR, S3 state và Systems Manager. PostgreSQL, Mock Jira, FastAPI và proxy dùng chung máy, với DB và Jira ở mạng nội bộ. [Giá public IPv4](https://aws.amazon.com/vpc/pricing/)
+- [ ] Chạy một public subnet và một địa chỉ IPv4 tự cấp. Dùng Caddy trên EC2 và subdomain DNS sẵn có. Hạ tầng W7 gồm EC2, EBS, ECR và Systems Manager. PostgreSQL, Mock Jira, FastAPI và proxy dùng chung máy, với DB và Jira ở mạng nội bộ. [Giá public IPv4](https://aws.amazon.com/vpc/pricing/)
 - [ ] Dự trù ban đầu 12 GiB gp3 cho hệ điều hành và Docker, 4 GiB gp3 riêng cho PostgreSQL. Giữ hai digest đã xác nhận chạy được để rollback và dọn image cũ theo vòng đời. [Giá EBS](https://aws.amazon.com/ebs/pricing/) · [Giá ECR](https://aws.amazon.com/ecr/pricing/)
-- [ ] Nếu mentor chấp nhận lịch truy cập, bật EC2 trong các khung giờ demo/review đã hẹn. Dùng DNS hiện có và cập nhật bản ghi sau khi EC2 nhận IP mới. Gỡ bản ghi trỏ vào IPv4 sắp được trả trước khi dừng máy. Giữ máy online xuyên suốt khoảng thời gian mentor cần truy cập. EBS và dữ liệu còn lưu trong ECR/S3 tiếp tục tính phí khi EC2 dừng. [Vòng đời EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html) · [Giá public IPv4](https://aws.amazon.com/vpc/pricing/)
+- [ ] Nếu mentor chấp nhận lịch truy cập, bật EC2 trong các khung giờ demo/review đã hẹn. Dùng DNS hiện có và cập nhật bản ghi sau khi EC2 nhận IP mới. Gỡ bản ghi trỏ vào IPv4 sắp được trả trước khi dừng máy. Giữ máy online xuyên suốt khoảng thời gian mentor cần truy cập. EBS và image còn lưu trong ECR tiếp tục tính phí khi EC2 dừng. [Vòng đời EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html) · [Giá public IPv4](https://aws.amazon.com/vpc/pricing/)
 - [ ] Trước khi apply, ghi ước tính theo giá region thực tế, số giờ trial đã sử dụng, giờ dự kiến chạy và thời gian lưu dữ liệu. Theo dõi chi phí AWS bằng cảnh báo ngân sách nếu tài khoản có quyền. AWS Budgets dùng để cảnh báo, còn lịch start/stop kiểm soát số giờ chạy.
 
-Ước tính riêng EC2, IPv4 và EBS theo đơn giá Singapore kiểm tra qua AWS Price List. gp3 tiêu chuẩn 0,096 USD/GiB-tháng, EC2 `t4g.small` On-Demand 0,0212 USD/giờ và IPv4 0,005 USD/giờ. Giữ 16 GiB cả tháng và chỉ cấp IPv4 trong lúc máy chạy. Cộng thêm ECR, S3, log, lưu lượng, model và thuế nếu phát sinh. [Giá public IPv4](https://aws.amazon.com/vpc/pricing/) · [Giá EBS](https://aws.amazon.com/ebs/pricing/) · [AWS Price List](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html)
+Ước tính riêng EC2, IPv4 và EBS theo đơn giá Singapore kiểm tra qua AWS Price List. gp3 tiêu chuẩn 0,096 USD/GiB-tháng, EC2 `t4g.small` On-Demand 0,0212 USD/giờ và IPv4 0,005 USD/giờ. Giữ 16 GiB cả tháng và chỉ cấp IPv4 trong lúc máy chạy. Cộng thêm ECR, log, lưu lượng, model và thuế nếu phát sinh. [Giá public IPv4](https://aws.amazon.com/vpc/pricing/) · [Giá EBS](https://aws.amazon.com/ebs/pricing/) · [AWS Price List](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html)
 
 | Thời gian chạy trong tháng | Có trial bao compute | Compute tính On-Demand |
 |---|---:|---:|
@@ -83,16 +83,16 @@ aws sts get-caller-identity --profile ttphun --region ap-southeast-1
 
 | Hạng mục | Việc cần làm |
 |---|---|
-| State | Dùng backend S3 đã được cấp hoặc bootstrap riêng nếu cần tạo mới. Bật mã hóa, versioning và state locking phù hợp với phiên bản Terraform sử dụng. Giới hạn quyền đọc state. |
+| State | Dùng local state trên máy quản lý Terraform. Giữ `infra/staging/terraform.tfstate` và sao lưu vào nơi riêng ngoài repo sau mỗi lần apply. Dùng cùng state cho các lần cập nhật và dọn hạ tầng. |
 | Network | Dùng VPC/subnet đã chốt, route outbound qua internet gateway và một public IPv4 tự cấp. Security group chỉ mở cổng web cần thiết. Quản trị EC2 qua Systems Manager. |
 | EC2 và volume | Khai báo AMI ARM64, instance type, `cpu_credits=standard`, instance profile, cấu hình khởi tạo Docker và dữ liệu pgvector bền vững theo cấu hình chi phí thấp ở bước 0. Giải thích dữ liệu nào tồn tại khi thay instance. |
 | ECR | Tạo private repository cho image app. Giữ đủ image đã deploy để rollback. |
 | IAM | Tách role GitHub deploy và EC2 runtime. GitHub role được push image và gọi lệnh deploy có phạm vi. EC2 role được pull image, dùng Systems Manager và đọc đúng secret runtime của ứng dụng. |
 | HTTPS | Cấu hình hostname, certificate và proxy theo phương án chốt ở bước 0. Chuyển token qua HTTPS khi truy cập staging. |
 
-[Terraform S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3) · [AWS Systems Manager Run Command](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html) · [Amazon ECR private repository](https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html)
+[AWS Systems Manager Run Command](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html) · [Amazon ECR private repository](https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html)
 
-- [ ] Sau khi có file Terraform và backend đã sẵn sàng, chạy tuần tự các lệnh sau. `init` chuẩn bị provider/backend, `fmt` kiểm tra định dạng, `validate` kiểm tra cấu hình và `plan` tạo bản xem trước tài nguyên sẽ thay đổi.
+- [ ] Tạo `infra/staging/terraform.tfvars` từ file mẫu và điền account, region đã xác nhận. `init` chuẩn bị provider, `fmt` kiểm tra định dạng, `validate` kiểm tra cấu hình và `plan` tạo bản xem trước tài nguyên sẽ thay đổi.
 
 ```bash
 export AWS_PROFILE=ttphun

@@ -6,8 +6,7 @@ terraform {
       version = "~> 6.0"
     }
   }
-  # Bucket và key được cấp qua backend config, state dùng khóa S3.
-  backend "s3" {}
+  # W7 được quản lý từ một máy. Terraform dùng state local mặc định.
 }
 
 provider "aws" {

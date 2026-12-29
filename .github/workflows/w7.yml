@@ -48,10 +48,8 @@ jobs:
       - name: Terraform checks without AWS credentials or state
         run: |
           terraform fmt -check -recursive infra
-          for directory in infra/bootstrap infra/staging; do
-            terraform -chdir="$directory" init -backend=false -input=false
-            terraform -chdir="$directory" validate
-          done
+          terraform -chdir=infra/staging init -input=false
+          terraform -chdir=infra/staging validate
 
   image:
     runs-on: ubuntu-24.04-arm
