@@ -1,4 +1,4 @@
-# Review tình huống vận hành — Báo cáo tuần W6
+# Review tình huống vận hành — Báo cáo tuần W6 s
 
 Tài liệu này rà các tình huống có thể gặp khi **Member tạo báo cáo, PM duyệt và phiên bản đã duyệt được gửi**. Mỗi ca ghi rõ hành vi có trong W6, cách xử lý đề xuất và điều kiện kiểm thử. Các kịch bản bên dưới là giả định để review nghiệp vụ, dựa trên code và dữ liệu giả lập của repo.
 
