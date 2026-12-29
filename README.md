@@ -269,7 +269,9 @@ Put `OPENAI_BASE_URL` (HTTPS), `OPENAI_MODEL`, `OPENAI_API_KEY`, `POSTGRES_PASSW
 
 Copy Terraform outputs to GitHub repository variables `W7_GITHUB_ROLE_ARN`, `W7_ECR_REPOSITORY`, `W7_INSTANCE_ID`, and `W7_SSM_DOCUMENT`. Set `W7_AWS_REGION` to the approved region. Set `W7_DEPLOY_ENABLED=true` after the EC2 bootstrap and runtime parameters are ready. A push to `w7` runs CI and releases the tested ARM64 image when CD is enabled. AWS uses OIDC for that branch and SSM Run Command for the single instance.
 
-Use an SSM port-forwarding session to access the private demo at `http://127.0.0.1:8000`. For a public demo, coordinate the exact DNS record with its operator, set `staging_hostname` in Terraform and `STAGING_HOSTNAME` under the SSM prefix, and set GitHub's `W7_STAGING_URL` after HTTPS and DNS are ready. CI then also checks public readiness. To roll back, run the dedicated SSM document with the last known-good ECR digest. The workflow keeps the database volume and the release script restores the last good digest if private readiness fails after launch.
+Use `bash scripts/ssm_w7.sh` for a remote terminal or `bash scripts/ssm_w7.sh tunnel` to access the deployed private UI at `http://127.0.0.1:18000`. The local AWS CLI and Session Manager plugin are required. The script finds the running W7 instance in Singapore using `ttphun`; run it with `--help` for overrides.
+
+For a public demo, coordinate the exact DNS record with its operator, set `staging_hostname` in Terraform and `STAGING_HOSTNAME` under the SSM prefix, and set GitHub's `W7_STAGING_URL` after HTTPS and DNS are ready. CI then also checks public readiness. To roll back, run the dedicated SSM document with the last known-good ECR digest. The workflow keeps the database volume and the release script restores the last good digest if private readiness fails after launch.
 
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)
