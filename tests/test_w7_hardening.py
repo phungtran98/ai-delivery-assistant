@@ -180,8 +180,17 @@ def test_old_report_logs_are_returned_as_metadata_only(monkeypatch, tmp_path):
 
 
 def test_staging_ui_uses_the_signed_in_identity(staging, monkeypatch):
-    token = staging["pm"]["Authorization"].removeprefix("Bearer ")
+    issued = staging["pm"]["Authorization"].removeprefix("Bearer ")
     calls = []
+
+    def fake_post(url, json=None, timeout=None):
+        request = httpx.Request("POST", url)
+        calls.append(("/auth/sign-in", json))
+        return httpx.Response(
+            200,
+            request=request,
+            json={"actor_id": "w7-pm", "project_id": "ALPHA", "role": "pm", "access_token": issued},
+        )
 
     def fake_request(method, url, *, headers, **kwargs):
         request = httpx.Request(method, url)
@@ -189,10 +198,12 @@ def test_staging_ui_uses_the_signed_in_identity(staging, monkeypatch):
         bodies = {"/session": {"actor_id": "w7-pm", "project_id": "ALPHA", "role": "pm"}, "/reports": []}
         return httpx.Response(200, request=request, json=bodies[request.url.path])
 
+    monkeypatch.setattr(httpx, "post", fake_post)
     monkeypatch.setattr(httpx, "request", fake_request)
     page = AppTest.from_file(main.ROOT / "app/ui/streamlit_app.py", default_timeout=15).run()
     assert not page.exception and not calls
-    page.text_input[0].input(token)
+    page.text_input[0].input("alpha-pm")
+    page.text_input[1].input("training-password-1")
     page.button[0].click().run()
     assert not page.exception
     assert "Documents" not in page.radio[0].options
@@ -200,5 +211,6 @@ def test_staging_ui_uses_the_signed_in_identity(staging, monkeypatch):
     page.radio[0].set_value("Weekly Report").run()
     assert not page.exception
     assert all("Demo account" != widget.label for widget in page.radio)
-    assert all(header == staging["pm"]["Authorization"] for _, header in calls)
-    assert any(path == "/reports" for path, _ in calls)
+    authed = [(path, header) for path, header in calls if path != "/auth/sign-in"]
+    assert all(header == staging["pm"]["Authorization"] for _, header in authed)
+    assert any(path == "/reports" for path, _ in authed)

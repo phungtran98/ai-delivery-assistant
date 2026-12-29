@@ -24,7 +24,9 @@ async function api(path, {method = "GET", body, access = session} = {}) {
       report_version_changed: "This report has changed. Refresh it and try again.",
     };
     const fallback = {
-      401: "Access token rejected. Sign in again.",
+      401: payload.detail === "invalid_credentials"
+        ? "Username or password is incorrect."
+        : "Session expired. Sign in again.",
       403: "Your account lacks permission for this action.",
       404: "The requested report is unavailable in your project.",
       409: "This report action is unavailable for the current version or status.",
@@ -127,13 +129,35 @@ async function refreshReports(selectId) {
   await openReport(list.value);
 }
 
+function readSignInFields() {
+  const username = byId("username").value.trim();
+  const password = byId("password").value;
+  const fieldError = byId("sign-in-error");
+  if (!/^[A-Za-z0-9_.-]{3,64}$/.test(username)) {
+    fieldError.textContent = "Username must be 3–64 characters (letters, numbers, _, ., -).";
+    fieldError.hidden = false;
+    return null;
+  }
+  if (password.length < 8 || password.length > 128) {
+    fieldError.textContent = "Password must be between 8 and 128 characters.";
+    fieldError.hidden = false;
+    return null;
+  }
+  fieldError.hidden = true;
+  return {username, password};
+}
+
 byId("sign-in").addEventListener("submit", event => {
   event.preventDefault();
+  const fields = readSignInFields();
+  if (!fields) return;
   const controller = new AbortController();
-  const access = {token: byId("credential").value, controller, signal: controller.signal};
-  byId("credential").value = "";
+  const access = {token: "", controller, signal: controller.signal};
+  byId("password").value = "";
   run(event.submitter, async () => {
-    session = {...await api("/session", {access}), ...access};
+    const signedIn = await api("/auth/sign-in", {method: "POST", access, body: fields});
+    access.token = signedIn.access_token;
+    session = {...signedIn, ...access};
     byId("account").textContent = session.actor_id + " · " + session.project_id + " · " + session.role;
     byId("identity").hidden = byId("workspace").hidden = false;
     byId("gate").hidden = true;

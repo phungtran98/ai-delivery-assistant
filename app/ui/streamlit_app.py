@@ -35,14 +35,18 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-local_demo = local_demo_enabled()
-actor = None if local_demo else require_session()
-init_state()
-if actor is not None:
-    st.session_state.allowed_project = actor.project_id
-    st.session_state.execution_mode = "Live"
-
 st.markdown(inject_css(), unsafe_allow_html=True)
+
+local_demo = local_demo_enabled()
+init_state()
+actor = None
+if not local_demo:
+    if not st.session_state.get("delivery_token"):
+        render_header(subtitle="Staging · sign in to continue")
+    actor = require_session()
+    if actor is not None:
+        st.session_state.allowed_project = actor.project_id
+        st.session_state.execution_mode = "Live"
 pages = ["Jira Assistant", "Weekly Report"]
 if local_demo:
     pages.insert(1, "Documents")

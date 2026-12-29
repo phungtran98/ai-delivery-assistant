@@ -51,6 +51,30 @@ class SprintAnalysisRequest(BaseModel):
     project_id: ProjectKey
 
 
+Username = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
+AccessToken = Annotated[str, StringConstraints(strip_whitespace=True, min_length=32, max_length=256)]
+
+
+class SignInRequest(BaseModel):
+    """Username and password; server issues a bearer access token for subsequent API calls."""
+    model_config = {
+        "extra": "forbid",
+        "json_schema_extra": {"example": {"username": "alpha-author", "password": "change-me-8chars"}},
+    }
+    username: Username
+    password: Annotated[str, StringConstraints(min_length=8, max_length=128)]
+
+
+class SessionResponse(BaseModel):
+    actor_id: str = Field(min_length=1, max_length=64)
+    project_id: ProjectKey
+    role: Literal["member", "pm", "admin"]
+
+
+class SignInResponse(SessionResponse):
+    access_token: AccessToken
+
+
 # W4: RAG Q&A schemas
 from pydantic import ConfigDict
 

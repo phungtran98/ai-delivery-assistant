@@ -15,9 +15,19 @@
   <main>
     <p id="notice" role="status" aria-live="polite" hidden></p>
     <section id="gate" class="panel">
-      <h2>Sign in for project access</h2>
-      <form id="sign-in">
-        <label>Access token <input id="credential" type="password" required autocomplete="off" maxlength="256"></label>
+      <h2>Sign in</h2>
+      <p class="hint">Use the username and password issued for your project account. After sign-in, the app keeps a session token in memory only (not in local storage).</p>
+      <form id="sign-in" novalidate>
+        <label>Username
+          <input id="username" name="username" type="text" required autocomplete="username"
+                 minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+"
+                 placeholder="e.g. alpha-author">
+        </label>
+        <label>Password
+          <input id="password" name="password" type="password" required autocomplete="current-password"
+                 minlength="8" maxlength="128" placeholder="Your account password">
+        </label>
+        <p id="sign-in-error" class="field-error" role="alert" hidden></p>
         <button>Sign in</button>
       </form>
     </section>

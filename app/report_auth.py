@@ -18,6 +18,8 @@ from app.agent.schemas import ProjectKey
 
 PROJECTS = ("ALPHA", "BETA", "GAMMA")
 ROLES = ("member", "pm", "admin")
+ACCESS_TOKEN_MIN_LENGTH = 32
+ACCESS_TOKEN_MAX_LENGTH = 256
 _SECRET_NAME = "W6_REPORT_DEMO_SECRET"
 _bearer = HTTPBearer(auto_error=False, scheme_name="DeliveryBearer")
 Role = Literal["member", "pm", "admin"]
@@ -65,27 +67,39 @@ def demo_token(actor: ReportActor) -> str:
     return f"{actor.actor_id}.{signature}"
 
 
-def require_report_actor(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> ReportActor:
-    if credentials is not None and local_demo_enabled():
-        name, separator, _ = credentials.credentials.partition(".")
+def resolve_report_actor_from_token(token: str) -> ReportActor:
+    if not (ACCESS_TOKEN_MIN_LENGTH <= len(token) <= ACCESS_TOKEN_MAX_LENGTH):
+        raise HTTPException(status_code=401, detail="invalid_report_token", headers={"WWW-Authenticate": "Bearer"})
+    if local_demo_enabled():
+        name, separator, _ = token.partition(".")
         project, _, role = name.partition("-")
         if separator and project.upper() in PROJECTS and role in ROLES:
             if not os.environ.get(_SECRET_NAME):
                 raise HTTPException(status_code=503, detail="report_review_not_configured")
             actor = ReportActor(project.upper(), role, audit_projects=PROJECTS if role == "admin" else ())
-            if hmac.compare_digest(demo_token(actor).encode(), credentials.credentials.encode()):
+            if hmac.compare_digest(demo_token(actor).encode(), token.encode()):
                 return actor
-    elif credentials is not None and 32 <= len(credentials.credentials) <= 256:
+    else:
+        from app.auth_store import actor_from_access_token
+
+        if actor := actor_from_access_token(token):
+            return actor
         try:
             accounts = _accounts.validate_json(os.environ.get("W7_ACCOUNTS_JSON", "[]"))
         except ValidationError:
             accounts = []
-        digest = hashlib.sha256(credentials.credentials.encode()).hexdigest()
+        digest = hashlib.sha256(token.encode()).hexdigest()
         matches = [account for account in accounts if hmac.compare_digest(account.token_sha256, digest)]
         if len(matches) == 1:
             account = matches[0]
             return ReportActor(account.project_id, account.role, account.actor_id, tuple(account.audit_projects))
     raise HTTPException(status_code=401, detail="invalid_report_token", headers={"WWW-Authenticate": "Bearer"})
+
+
+def require_report_actor(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> ReportActor:
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="invalid_report_token", headers={"WWW-Authenticate": "Bearer"})
+    return resolve_report_actor_from_token(credentials.credentials)
 
 
 if __name__ == "__main__":

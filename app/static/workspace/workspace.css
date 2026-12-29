@@ -15,6 +15,8 @@ main { max-width: 68rem; margin: 2rem auto; padding: 0 1rem; }
 nav, .fields { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
 .panel { border: 1px solid var(--line); padding: clamp(1rem, 4vw, 2rem); background: #fff; border-radius: 1rem; }
 #gate { max-width: 34rem; }
+.hint { margin: 0 0 1rem; font-weight: 500; color: #3d534a; font-size: .95rem; }
+.field-error { margin: 0; color: #8c3025; font-weight: 600; }
 h2 { margin: 0 0 1rem; font-size: clamp(1.4rem, 4vw, 2rem); letter-spacing: -.035em; }
 form { display: grid; justify-items: start; gap: 1rem; margin-bottom: 1.2rem; }
 label { display: grid; gap: .35rem; width: 100%; font-weight: 600; }

@@ -53,6 +53,14 @@ def inject_css() -> str:
     letter-spacing: 0.02em; margin: 0.85rem 0 0.4rem 0;
   }}
   .ja-panel-title:first-child {{ margin-top: 0; }}
+  .ja-auth-card {{
+    background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px;
+    padding: 1.1rem 1.25rem 1.25rem; margin: 0.25rem auto 0; max-width: 22rem;
+    box-shadow: 0 1px 2px rgba(23, 43, 77, 0.06);
+  }}
+  .ja-auth-card .ja-panel-title {{ margin-top: 0; }}
+  .ja-auth-card [data-testid="stForm"] {{ border: none; padding: 0; margin: 0; }}
+  .ja-auth-card div[data-testid="stVerticalBlock"] > div {{ max-width: 100%; }}
   .ja-chip-row {{
     display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.25rem;
   }}

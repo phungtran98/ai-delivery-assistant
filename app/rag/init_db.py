@@ -23,7 +23,11 @@ def init_database():
         print("❌ DATABASE_URL not found in .env")
         sys.exit(1)
 
-    schema_files = [Path(__file__).with_name("schema.sql"), root / "app" / "reports.sql"]
+    schema_files = [
+        Path(__file__).with_name("schema.sql"),
+        root / "app" / "reports.sql",
+        root / "app" / "auth.sql",
+    ]
 
     try:
         with psycopg.connect(db_url) as conn:

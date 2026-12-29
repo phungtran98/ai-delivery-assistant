@@ -15,9 +15,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from app import report_workflow, reports
 from app.agent.runner import run_jira_agent
-from app.report_auth import require_local_demo
+from app.report_auth import local_demo_enabled, require_local_demo
 from app.report_review_api import Actor, require_report_scope, router as report_review_router
-from app.schemas import MeetingRequest, ReportCreate, ReportResponse, ReportScope, SprintAnalysisRequest, Summary
+from app import auth_store
+from app.report_auth import resolve_report_actor_from_token
+from app.schemas import (
+    MeetingRequest, ReportCreate, ReportResponse, ReportScope, SessionResponse, SignInRequest, SignInResponse,
+    SprintAnalysisRequest, Summary,
+)
 from app.scoring import check
 from app.services.llm import analyze, judge_summary, LLMError
 
@@ -61,12 +66,30 @@ def deny_secret_request(question: str) -> None:
         raise HTTPException(403, "secret_request_denied")
 
 
-@app.get("/", include_in_schema=False)
-def workspace():
+def _workspace_page():
     return FileResponse(WORKSPACE / "index.html", headers={
         "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+_LOCAL_UI = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Delivery Assistant API</title>
+<style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;line-height:1.5}</style></head>
+<body><h1>Delivery Assistant API</h1>
+<p>The <strong>W6 Streamlit workspace</strong> (Jira Assistant, Documents, Weekly Report) is not served on this port.</p>
+<pre>streamlit run app/ui/streamlit_app.py</pre>
+<p>Then open the URL Streamlit prints (usually <code>http://localhost:8501</code>). Keep this API on port 8000 with
+<code>DELIVERY_MODE=local</code> in <code>.env</code>.</p>
+<p><a href="/docs">OpenAPI</a> · <a href="/demo">W2 meeting demo</a></p>
+</body></html>"""
+
+
+@app.get("/", include_in_schema=False)
+def workspace():
+    if local_demo_enabled():
+        return HTMLResponse(_LOCAL_UI, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+    return _workspace_page()
 
 
 @app.get("/healthz", include_in_schema=False)
@@ -116,9 +139,21 @@ async def invalid_request(_request: Request, _exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": "invalid_request"})
 
 
-@app.get("/session")
+def _session_response(actor) -> SessionResponse:
+    return SessionResponse(actor_id=actor.actor_id, project_id=actor.project_id, role=actor.role)
+
+
+@app.post("/auth/sign-in", response_model=SignInResponse, tags=["Auth"])
+def sign_in(request: SignInRequest):
+    """Verify username and password, then issue a bearer token bound to the account."""
+    actor, access_token = auth_store.sign_in_with_password(request.username, request.password)
+    return SignInResponse(access_token=access_token, **_session_response(actor).model_dump())
+
+
+@app.get("/session", response_model=SessionResponse, tags=["Auth"])
 def session(actor: Actor):
-    return {"actor_id": actor.actor_id, "project_id": actor.project_id, "role": actor.role}
+    """Return the identity for a valid Bearer token (API clients and signed-in workspace)."""
+    return _session_response(actor)
 
 
 class CompareRequest(BaseModel):
