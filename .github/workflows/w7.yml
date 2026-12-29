@@ -1,4 +1,10 @@
-name: W7 checks and staging
+name: 🚀 W7 checks and staging
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+      && format('PR #{0} · {1} → {2} · @{3}', github.event.pull_request.number, github.head_ref, github.base_ref, github.actor)
+      || (github.event_name == 'workflow_dispatch'
+          && format('{0} · @{1} · manual', github.ref_name, github.actor)
+          || format('{0} · @{1} · {2}', github.ref_name, github.actor, github.event.head_commit.message)) }}
 
 on:
   pull_request:
