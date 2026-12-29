@@ -122,7 +122,7 @@ terraform -chdir=infra/staging plan -out=staging.tfplan
 
 ## Bước 7 — Nghiệm thu và nộp W7
 
-- [ ] Từ HTTPS staging URL, demo F01 có citation, F02 có blocker từ Jira, F03/F04 tạo nháp → PM duyệt → gửi mô phỏng.
+- [ ] Từ HTTPS staging URL, demo F01 có citation, F02 có blocker từ Jira, F03/F04 tạo nháp → PM duyệt → gửi mô phỏng. Với link IP public, xem cách bật và tắt proxy trong [README W7](../../README.md#w7-container-and-ec2-release).
 - [ ] Xác minh một token sai bị từ chối và một lượt truy cập chéo dự án bị chặn. Theo dõi lượt thành công qua `X-Request-ID`, Jira tool trace và report run ID nếu có.
 - [ ] Thử rollback trong staging và ghi lại digest, thời gian, kết quả health check.
 - [ ] Nộp PR kèm staging URL, GitHub Actions run, commit và image digest, bảng 10 security case, log/trace đã lọc và hướng dẫn chạy lại. Dùng [mẫu PR tuần](../weekly_pr_template.md).

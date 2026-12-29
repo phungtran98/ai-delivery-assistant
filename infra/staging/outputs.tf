@@ -19,5 +19,11 @@ output "public_ipv4" {
 }
 
 output "staging_url" {
-  value = var.staging_hostname == "" ? null : "https://${var.staging_hostname}"
+  value = var.staging_public_ipv4 != "" ? "https://${var.staging_public_ipv4}" : (
+    var.staging_hostname == "" ? null : "https://${var.staging_hostname}"
+  )
+}
+
+output "public_ip_proxy_ssm_document" {
+  value = try(aws_ssm_document.public_ip_proxy[0].name, null)
 }

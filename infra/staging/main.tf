@@ -73,7 +73,7 @@ resource "aws_security_group" "app" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "web" {
-  for_each          = var.staging_hostname == "" ? toset([]) : toset(["80", "443"])
+  for_each          = var.staging_hostname == "" && var.staging_public_ipv4 == "" ? toset([]) : toset(["80", "443"])
   security_group_id = aws_security_group.app.id
   cidr_ipv4         = "0.0.0.0/0"
   from_port         = tonumber(each.key)

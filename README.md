@@ -273,6 +273,8 @@ Use `bash scripts/ssm_w7.sh` for a remote terminal or `bash scripts/ssm_w7.sh tu
 
 For a public demo, coordinate the exact DNS record with its operator, set `staging_hostname` in Terraform and `STAGING_HOSTNAME` under the SSM prefix, and set GitHub's `W7_STAGING_URL` after HTTPS and DNS are ready. CI then also checks public readiness. To roll back, run the dedicated SSM document with the last known-good ECR digest. The workflow keeps the database volume and the release script restores the last good digest if private readiness fails after launch.
 
+For direct public IP access, set `staging_public_ipv4` to the running EC2's `public_ipv4` output and leave `staging_hostname` empty. Review the Terraform plan before applying it. Then run the newly configured `public_ip_proxy_ssm_document` on the instance with operation `start`. The proxy opens the same W7 UI/API through HTTPS. Port 80 handles the certificate challenge and HTTPS redirect. The IP certificate renews automatically while the instance is running. Set `W7_STAGING_URL` in GitHub to the working HTTPS URL so CD checks public readiness. If the auto-assigned IPv4 changes after stop/start, update `staging_public_ipv4`, review and apply the plan, run the proxy document again, and update the GitHub variable. To close public access, run the document with operation `stop`, then clear both variables and apply the reviewed plan. [Let's Encrypt IP certificates](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/)
+
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)
 - `data/jira/issues.json`: 30 sample issue records for Projects ALPHA/BETA/GAMMA

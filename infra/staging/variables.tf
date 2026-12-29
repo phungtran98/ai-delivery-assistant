@@ -61,6 +61,20 @@ variable "staging_hostname" {
   }
 }
 
+variable "staging_public_ipv4" {
+  type        = string
+  description = "IP public hiện tại của EC2 nếu bật HTTPS trực tiếp bằng IP. Để trống khi dùng SSM hoặc hostname."
+  default     = ""
+  validation {
+    condition = var.staging_public_ipv4 == "" || (
+      var.staging_hostname == "" &&
+      can(regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$", var.staging_public_ipv4)) &&
+      can(cidrnetmask("${var.staging_public_ipv4}/32"))
+    )
+    error_message = "Use an IPv4 address for direct HTTPS and leave staging_hostname empty."
+  }
+}
+
 variable "ebs_data_gib" {
   type        = number
   description = "Dung lượng volume gp3 riêng cho PostgreSQL."
