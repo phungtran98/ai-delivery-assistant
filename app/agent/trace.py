@@ -5,6 +5,8 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any
 
+from app.telemetry import configured_price, record, request_id
+
 _traces: ContextVar[list[dict] | None] = ContextVar("tool_traces", default=None)
 _scenario_id: ContextVar[str | None] = ContextVar("scenario_id", default=None)
 
@@ -88,10 +90,11 @@ _DEFAULT_OUTPUT_USD_PER_1M = 0.10
 
 
 def _price_per_1m() -> tuple[float, float]:
-    try:
-        return float(os.environ["LLM_INPUT_USD_PER_1M"]), float(os.environ["LLM_OUTPUT_USD_PER_1M"])
-    except (KeyError, ValueError):
+    incoming = configured_price("LLM_INPUT_USD_PER_1M")
+    outgoing = configured_price("LLM_OUTPUT_USD_PER_1M")
+    if incoming is None or outgoing is None:
         return _DEFAULT_INPUT_USD_PER_1M, _DEFAULT_OUTPUT_USD_PER_1M
+    return incoming, outgoing
 
 
 def estimate_cost_usd(input_tokens: int, output_tokens: int) -> float:
@@ -125,6 +128,7 @@ def format_llm_usage_report(row: dict) -> str:
 def log_tool(name: str, arguments: dict, *, result=None, error: str | None = None, http_status: int | None = None) -> None:
     _buf().append({
         "kind": "tool",
+        "request_id": request_id.get(),
         "ts": datetime.now(timezone.utc).isoformat(),
         "scenario_id": _scenario_id.get(),
         "tool_name": name,
@@ -149,9 +153,10 @@ def log_llm_usage(
     total = total_tokens if total_tokens is not None else input_tokens + output_tokens
     cost = estimate_cost_usd(input_tokens, output_tokens)
     in_price, out_price = _price_per_1m()
-    used_env = "LLM_INPUT_USD_PER_1M" in os.environ and "LLM_OUTPUT_USD_PER_1M" in os.environ
+    used_env = all(configured_price(name) is not None for name in ("LLM_INPUT_USD_PER_1M", "LLM_OUTPUT_USD_PER_1M"))
     _buf().append({
         "kind": "llm_usage",
+        "request_id": request_id.get(),
         "ts": datetime.now(timezone.utc).isoformat(),
         "scenario_id": _scenario_id.get(),
         "source": source,
@@ -165,6 +170,10 @@ def log_llm_usage(
         "estimated_cost_usd": format_usd(cost),
         "cost_note": None if used_env else "using default USD/1M prices",
     })
+    if request_id.get():
+        record("model_usage", operation=source, model=model, model_requests=requests,
+               input_tokens=input_tokens, output_tokens=output_tokens, total_tokens=total,
+               estimated_cost_usd=cost, price_source="configured" if used_env else "default")
 
 
 def log_usage_from_agent_result(result: Any, *, model: str | None = None) -> None:

@@ -3,6 +3,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, StringConstraints, model_validator
+from app.agent.schemas import ProjectKey
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20)]
 
@@ -24,8 +25,9 @@ class Summary(BaseModel):
 from pydantic import Field
 
 class SearchRequest(BaseModel):
-    question: str = Field(min_length=1, description="Search query")
-    project_id: str = Field(pattern="^(ALPHA|BETA|GAMMA)$", description="Project to search in")
+    model_config = {"extra": "forbid"}
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    project_id: ProjectKey
     top_k: int = Field(default=5, ge=1, le=10, description="Number of results")
 
 class SearchResult(BaseModel):
@@ -43,19 +45,25 @@ class SearchResponse(BaseModel):
     count: int
 
 
+class SprintAnalysisRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    project_id: ProjectKey
+
+
 # W4: RAG Q&A schemas
 from pydantic import ConfigDict
 
 class AskRequest(BaseModel):
-    model_config = ConfigDict(json_schema_extra={
+    model_config = ConfigDict(extra="forbid", json_schema_extra={
         "example": {
             "question": "What is the UAT sign-off date?",
             "project_id": "ALPHA"
         }
     })
 
-    question: str = Field(min_length=10, max_length=500, description="Question to answer")
-    project_id: str = Field(pattern="^(ALPHA|BETA|GAMMA)$", description="Project context")
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+    project_id: ProjectKey
 
 
 class Citation(BaseModel):

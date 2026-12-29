@@ -9,7 +9,7 @@ This kit provides **real synthetic fixtures and reusable local tools**; it inten
 3. `pip install -r requirements.txt`.
 4. `python scripts/smoke_test.py` — expected output ends with **PASS**.
 5. `pytest -q tests/test_mock_jira.py` — expected **3 passed**.
-6. `uvicorn app.mock_jira:app --reload --port 8001`; visit `http://127.0.0.1:8001/docs`.
+6. `DELIVERY_MODE=local uvicorn app.mock_jira:app --reload --port 8001`; visit `http://127.0.0.1:8001/docs`.
 7. Example read-only call: `curl -H 'X-Allowed-Project: ALPHA' http://127.0.0.1:8001/projects/ALPHA/sprints/12/issues`.
 8. For W3, run `docker compose up -d db` and use pgvector. Your implementation should add the ingestion pipeline.
 
@@ -28,7 +28,7 @@ Provider: OpenAI. W1 model: `OPENAI_MODEL` (ví dụ `gpt-4.1`). W2 model: `W2_M
 
 Chạy API + demo (từ thư mục gốc repo):
 ```bash
-env $(grep -E "^(OPENAI_API_KEY|OPENAI_BASE_URL|W2_MODEL)=" .env | xargs) .venv/bin/uvicorn app.main:app --port 8000
+DELIVERY_MODE=local .venv/bin/uvicorn app.main:app --env-file .env --port 8000
 ```
 - OpenAPI: `http://127.0.0.1:8000/docs`
 - Demo UI: `http://127.0.0.1:8000/demo`
@@ -83,16 +83,19 @@ docker exec -i ai-delivery-assistant-db-1 psql -U training -d aibootcamp -c \
 
 **Run API:**
 ```bash
-uvicorn app.main:app --reload --port 8000
+DELIVERY_MODE=local uvicorn app.main:app --env-file .env --reload --port 8000
 # OpenAPI docs: http://127.0.0.1:8000/docs
 ```
 
 **Test search:**
 ```bash
+python -m app.report_auth
+ALPHA_ACCESS_TOKEN=$(python -c 'from dotenv import load_dotenv; from app.report_auth import ReportActor, demo_token; load_dotenv(".env"); print(demo_token(ReportActor("ALPHA", "member")))')
+
 # Search trong project ALPHA
 curl -X POST http://127.0.0.1:8000/search \
   -H 'Content-Type: application/json' \
-  -H 'X-Allowed-Project: ALPHA' \
+  -H "Authorization: Bearer $ALPHA_ACCESS_TOKEN" \
   -d '{
     "question": "What is the UAT date for Project Alpha?",
     "project_id": "ALPHA",
@@ -160,6 +163,7 @@ changing the embedding model.
 
 ### W6 report drafts
 
+For the local W3–W6 exercises, set `DELIVERY_MODE=local` in the ignored `.env`.
 Run `python -m app.report_auth` and `python app/rag/init_db.py`, then
 start the API with `uvicorn app.main:app --env-file .env --port 8000`.
 All **Reports** endpoints use a local demo Bearer token. In Swagger at
@@ -196,7 +200,7 @@ The response includes the stored `evidence` and `updated_at`. New drafts start w
 `updated_at` equal to `created_at`.
 
 To generate a draft from project data, start Mock Jira with
-`uvicorn app.mock_jira:app --port 8001` and call `POST /reports/generate` in **Reports**.
+`uvicorn app.mock_jira:app --env-file .env --port 8001` and call `POST /reports/generate` in **Reports**.
 For the example below, authorize using the BETA demo member identity.
 
 ```json
@@ -233,6 +237,40 @@ The conflict case supplies its own two source snippets. Use `--output-dir` to ke
 the recorded evidence while checking a new run. See the [W6 evaluation](evidence/w6/W6_EVAL.md)
 and [demo walkthrough](evidence/w6/w6_walkthrough.md).
 
+### W7 authenticated MVP
+
+Set `DELIVERY_MODE=staging` for FastAPI, Mock Jira and Streamlit. Issue separate credentials for the member and PM who will demo the same project.
+
+```bash
+python -m app.report_auth --actor-id alpha-reviewer --project ALPHA --role pm
+python -m app.report_auth --actor-id alpha-author --project ALPHA --role member
+```
+
+Add the account entries printed by the commands to the JSON array in the API's runtime variable `W7_ACCOUNTS_JSON`. Give each token only to its account owner. Rotate a token by issuing a replacement and removing the old entry. An admin can receive additional read-only report audit scopes using repeated `--audit-project` options.
+
+The staging UI is served at `/` by FastAPI and calls the same-origin API with the signed-in user's access token. Start with Knowledge Q&A or Sprint analysis, or open Weekly reports as a Member and then sign in as the project's PM to review. The local W2 demo retains its own route. Supply the same `W7_JIRA_SERVICE_TOKEN` to FastAPI and the private Mock Jira service.
+
+Use `X-Request-ID` from the API response to find a request in the logs and correlate the report run or Jira calls. Configure `LLM_INPUT_USD_PER_1M`, `LLM_OUTPUT_USD_PER_1M` and `EMBEDDING_USD_PER_1M` for the models in use. The Jira transport allows up to two attempts per read on transient errors. See the [W7 checklist](evidence/w7/W7_CHECKLIST.md) for verification.
+
+#### W7 container and EC2 release
+
+```bash
+docker build -t delivery-w7:local .
+bash scripts/smoke_w7_container.sh delivery-w7:local
+python -m pytest -q tests/test_w7_security_matrix.py
+terraform fmt -check -recursive infra
+```
+
+The first command builds the local image. The smoke script creates an isolated Compose project, initializes pgvector and a synthetic fixture, checks the HTML and authenticated API, and removes its temporary containers and volume. The security command verifies all ten fixture cases and the last command checks HCL formatting.
+
+Follow the [EC2 deployment checklist](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md). Bootstrap the S3 state bucket once with `infra/bootstrap`, then set the bucket and region in a local copy of `infra/staging/backend.hcl.example`. Initialize and plan `infra/staging` in the approved account. The initial private plan leaves `staging_hostname` empty and the web listener bound to the EC2 loopback address.
+
+Put `OPENAI_BASE_URL` (HTTPS), `OPENAI_MODEL`, `OPENAI_API_KEY`, `POSTGRES_PASSWORD`, `W7_JIRA_SERVICE_TOKEN` and `W7_ACCOUNTS_JSON` under the `/delivery/w7/` SSM Parameter Store prefix. Use Standard SecureString for credentials. Set optional model overrides, embedding model and prices as needed. The EC2 release script derives the database URL and initializes schema and the synthetic index with the deployed image.
+
+Copy Terraform outputs to GitHub repository variables `W7_GITHUB_ROLE_ARN`, `W7_ECR_REPOSITORY`, `W7_INSTANCE_ID`, and `W7_SSM_DOCUMENT`. Set `W7_AWS_REGION` to the approved region. Set `W7_DEPLOY_ENABLED=true` after the EC2 bootstrap and runtime parameters are ready. A push to `w7` runs CI and releases the tested ARM64 image when CD is enabled. AWS uses OIDC for that branch and SSM Run Command for the single instance.
+
+Use an SSM port-forwarding session to access the private demo at `http://127.0.0.1:8000`. For a public demo, coordinate the exact DNS record with its operator, set `staging_hostname` in Terraform and `STAGING_HOSTNAME` under the SSM prefix, and set GitHub's `W7_STAGING_URL` after HTTPS and DNS are ready. CI then also checks public readiness. To roll back, run the dedicated SSM document with the last known-good ECR digest. The workflow keeps the database volume and the release script restores the last good digest if private readiness fails after launch.
+
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)
 - `data/jira/issues.json`: 30 sample issue records for Projects ALPHA/BETA/GAMMA
@@ -244,7 +282,7 @@ and [demo walkthrough](evidence/w6/w6_walkthrough.md).
 
 ## Safety and limitations
 - **TRAINING FIXTURES ONLY.** Do not copy real customer data into model APIs without written approval.
-- Mock authorization via `X-Allowed-Project` is **not suitable for production**. Replace with identity, authentication and server-side authorization in W7.
+- `X-Allowed-Project` is used by the internal mock Jira service. Requests to the Delivery API use Bearer authentication and backend project authorization.
 - LLM responses are nondeterministic; test using consistent model configuration, recorded prompt versions and human-reviewed evaluations.
 - Hidden mentor assessment fixtures must remain **separate from this member-facing kit**.
 - The `requirements.txt` pins broad compatible release families; AI Lead should lock tested versions before program rollout.

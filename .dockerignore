@@ -1,0 +1,9 @@
+**
+!requirements-runtime.txt
+!app/
+!app/**
+!data/
+!data/**
+**/__pycache__
+**/*.pyc
+app/ui/

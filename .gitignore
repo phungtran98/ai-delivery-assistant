@@ -6,3 +6,11 @@ __pycache__/
 .DS_Store
 note.txt
 logs/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+*.auto.tfvars
+*.auto.tfvars.json
+terraform.tfvars
+terraform.tfvars.json

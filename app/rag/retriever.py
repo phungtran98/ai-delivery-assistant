@@ -4,13 +4,14 @@ Vector similarity search with project isolation
 import os
 import psycopg
 from openai import OpenAI
+from app.telemetry import model_usage
 
 
 def search_similar(
         query: str,
         project_id: str,
         top_k: int = 5,
-        *, timeout: int | None = None,
+        *, timeout: int = 12,
 ) -> list[dict]:
     """
     Search similar chunks with project filtering
@@ -31,29 +32,13 @@ def search_similar(
     base_url = os.environ["OPENAI_BASE_URL"]
     model = os.environ["EMBEDDING_MODEL"]
 
-    api_options = {"timeout": timeout, "max_retries": 0} if timeout is not None else {}
-    client = OpenAI(api_key=api_key, base_url=base_url, **api_options)
-
-    # Get query embedding
     try:
-        response = client.embeddings.create(
-            model=model,
-            input=query
-        )
+        with OpenAI(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=0) as client:
+            response = client.embeddings.create(model=model, input=query)
         query_embedding = response.data[0].embedding
-        tokens_used = response.usage.total_tokens
-
-        # Cost tracking
-        COST_PER_1K_TOKENS = 0.00002  # text-embedding-3-small
-        cost = (tokens_used / 1000) * COST_PER_1K_TOKENS
-
-        # Optional: log to console (disable in production)
-        import sys
-        if os.environ.get("RAG_DEBUG") == "1":
-            print(f"🔍 Query embedding: {tokens_used} tokens, ${cost:.6f}", file=sys.stderr)
-
+        model_usage(response, operation="retrieval_embedding", model=model, embedding=True)
     except Exception as e:
-        raise RuntimeError(f"Failed to get query embedding: {e}")
+        raise RuntimeError("query_embedding_unavailable") from e
 
     # Search in database with project filter
     # CRITICAL: WHERE project_id = %s BEFORE vector search
@@ -72,13 +57,9 @@ def search_similar(
     """
 
     try:
-        db_options = {}
-        if timeout is not None:
-            db_options = {"connect_timeout": timeout}
-        with psycopg.connect(db_url, **db_options) as conn:
+        with psycopg.connect(db_url, connect_timeout=timeout) as conn:
             with conn.cursor() as cur:
-                if timeout is not None:
-                    cur.execute("SELECT set_config('statement_timeout', %s, true)", (str(timeout * 1000),))
+                cur.execute("SELECT set_config('statement_timeout', %s, true)", (str(timeout * 1000),))
                 cur.execute(sql, (
                     query_embedding,  # For similarity calculation
                     project_id,  # Filter: WHERE project_id = ...
@@ -87,7 +68,7 @@ def search_similar(
                 ))
                 rows = cur.fetchall()
     except Exception as e:
-        raise RuntimeError(f"Database query failed: {e}")
+        raise RuntimeError("retrieval_database_unavailable") from e
 
     # Format results
     results = []

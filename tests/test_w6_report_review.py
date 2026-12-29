@@ -76,8 +76,9 @@ def test_admin_lookup_prefix(monkeypatch):
     monkeypatch.setenv("W6_REPORT_DEMO_SECRET", "local-review-test-key")
     report_id = uuid4()
 
-    def resolve(query):
+    def resolve(query, projects):
         assert query == "1ceda3ef"
+        assert set(projects) == {"ALPHA", "BETA", "GAMMA"}
         return report_id, "prefix"
 
     monkeypatch.setattr(reports, "resolve_report_lookup", resolve)
@@ -101,8 +102,9 @@ def test_admin_pipeline_log_reads_file(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(report_logs, "_LOG", log_file)
 
-    def history(got_id):
+    def history(got_id, projects):
         assert got_id == report_id
+        assert "BETA" in projects
         stamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
         return ReportHistory(
             report=ReportResponse(
@@ -142,8 +144,9 @@ def test_admin_reads_history_cross_project(monkeypatch):
     monkeypatch.setenv("W6_REPORT_DEMO_SECRET", "local-review-test-key")
     report_id = uuid4()
 
-    def lookup(got_id):
+    def lookup(got_id, projects):
         assert got_id == report_id
+        assert "ALPHA" in projects
         return {
             "report": {
                 "report_id": str(report_id),

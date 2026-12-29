@@ -11,14 +11,14 @@ Flow ngắn:
 import os
 from datetime import date
 
-from agents import Agent, Runner, function_tool
+from agents import Agent, RunConfig, Runner, function_tool
 
 from app.agent import tools as jira
 from app.agent.analyze import sprint_health_evidence
-from app.agent.context import set_allowed_project
-from app.agent.errors import format_tool_error, http_status_from_exc
+from app.agent.context import reset_allowed_project, set_allowed_project
+from app.agent.errors import format_tool_error, http_status_from_exc, user_facing_tool_error
 from app.agent.instructions import AGENT_INSTRUCTIONS
-from app.agent.schemas import ProjectKey, SprintId
+from app.agent.schemas import IssueKey, ProjectKey, SprintId
 from app.agent.trace import (
     clear_traces,
     get_traces,
@@ -45,7 +45,7 @@ def get_project_info(project_key: ProjectKey) -> dict:
         log_tool("get_project_info", args, result=data, http_status=200)
         return data
     except Exception as e:
-        log_tool("get_project_info", args, error=str(e), http_status=http_status_from_exc(e))
+        log_tool("get_project_info", args, error=user_facing_tool_error(e), http_status=http_status_from_exc(e))
         raise
 
 
@@ -77,12 +77,12 @@ def get_sprint_issues(project_key: ProjectKey, sprint_id: SprintId) -> dict:
         log_tool("get_sprint_issues", args, result=data, http_status=200)
         return data
     except Exception as e:
-        log_tool("get_sprint_issues", args, error=str(e), http_status=http_status_from_exc(e))
+        log_tool("get_sprint_issues", args, error=user_facing_tool_error(e), http_status=http_status_from_exc(e))
         raise
 
 
 @function_tool(failure_error_function=format_tool_error)
-def get_issue_details(issue_key: str) -> dict:
+def get_issue_details(issue_key: IssueKey) -> dict:
     """
     Get full details for one issue by key.
 
@@ -96,7 +96,7 @@ def get_issue_details(issue_key: str) -> dict:
         log_tool("get_issue_details", args, result=data, http_status=200)
         return data
     except Exception as e:
-        log_tool("get_issue_details", args, error=str(e), http_status=http_status_from_exc(e))
+        log_tool("get_issue_details", args, error=user_facing_tool_error(e), http_status=http_status_from_exc(e))
         raise
 
 
@@ -119,8 +119,11 @@ def run_jira_agent(message: str, allowed_project: str, scenario_id: str | None =
     """
     clear_traces()
     set_scenario_id(scenario_id)
-    set_allowed_project(allowed_project)
-    result = Runner.run_sync(build_agent(), message, max_turns=5)
+    scope = set_allowed_project(allowed_project)
+    try:
+        result = Runner.run_sync(build_agent(), message, max_turns=5, run_config=RunConfig(tracing_disabled=True))
+    finally:
+        reset_allowed_project(scope)
     log_usage_from_agent_result(result, model=os.environ.get("OPENAI_MODEL"))
     return result, get_traces()
 
@@ -131,7 +134,10 @@ async def run_jira_agent_async(
     """Giống run_jira_agent nhưng dùng Runner.run (async). Trace theo ContextVar từng task."""
     clear_traces()
     set_scenario_id(scenario_id)
-    set_allowed_project(allowed_project)
-    result = await Runner.run(build_agent(), message, max_turns=5)
+    scope = set_allowed_project(allowed_project)
+    try:
+        result = await Runner.run(build_agent(), message, max_turns=5, run_config=RunConfig(tracing_disabled=True))
+    finally:
+        reset_allowed_project(scope)
     log_usage_from_agent_result(result, model=os.environ.get("OPENAI_MODEL"))
     return result, get_traces()

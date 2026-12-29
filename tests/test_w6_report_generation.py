@@ -140,7 +140,7 @@ def test_regenerate_uses_updated_sources_and_preserves_approval_if_incomplete(wo
     assert old.status == "approved" and old.evidence[0].passage == DOC["text"]
 
 
-def test_jira_timeout_retries_and_saves_explicit_partial_draft(workflow_io, monkeypatch):
+def test_jira_timeout_saves_explicit_partial_draft(workflow_io, monkeypatch):
     attempts = []
 
     def timeout(project, sprint_id):
@@ -151,7 +151,7 @@ def test_jira_timeout_retries_and_saves_explicit_partial_draft(workflow_io, monk
     monkeypatch.setattr(workflow, "generate_report_sections", lambda prompt, context: _sections("REQ-01:0"))
     response = client.post("/reports/generate", json=SCOPE, headers=headers())
     assert response.status_code == 201
-    assert attempts == ["ALPHA", "ALPHA"]
+    assert attempts == ["ALPHA"]
     draft = response.json()
     assert draft["missing_sources"] == ["jira"]
     assert draft["sources"] == ["REQ-01"]

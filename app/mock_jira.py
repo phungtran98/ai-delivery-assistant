@@ -2,9 +2,22 @@
 WARNING: X-Allowed-Project is a teaching mock, NOT production authentication.
 """
 from pathlib import Path
+import hmac
 import json
-from fastapi import FastAPI, HTTPException, Header
-app=FastAPI(title="Training Mock Jira", version="0.1")
+import os
+from fastapi import Depends, FastAPI, HTTPException, Header
+from app.report_auth import local_demo_enabled
+
+
+def require_service(authorization: str | None = Header(default=None)):
+    if local_demo_enabled():
+        return
+    token = os.environ.get("W7_JIRA_SERVICE_TOKEN")
+    if not token or not authorization or not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
+        raise HTTPException(401, "Unauthorized Jira service")
+
+
+app=FastAPI(title="Training Mock Jira", version="0.1", dependencies=[Depends(require_service)])
 ISSUES=json.loads((Path(__file__).resolve().parents[1]/"data/jira/issues.json").read_text())
 PROJECTS={"ALPHA","BETA","GAMMA"}
 def require_access(project: str, x_allowed_project: str|None):

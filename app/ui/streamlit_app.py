@@ -17,6 +17,8 @@ load_dotenv(ROOT / ".env")
 
 import streamlit as st
 
+from app.report_auth import local_demo_enabled
+from app.ui.api import require_session
 from app.ui.components.chat_panel import render_chat_panel
 from app.ui.components.documents import render_documents
 from app.ui.components.header import render_header
@@ -33,10 +35,19 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+local_demo = local_demo_enabled()
+actor = None if local_demo else require_session()
 init_state()
+if actor is not None:
+    st.session_state.allowed_project = actor.project_id
+    st.session_state.execution_mode = "Live"
+
 st.markdown(inject_css(), unsafe_allow_html=True)
+pages = ["Jira Assistant", "Weekly Report"]
+if local_demo:
+    pages.insert(1, "Documents")
 page = st.radio(
-    "Workspace", ["Jira Assistant", "Documents", "Weekly Report"],
+    "Workspace", pages,
     horizontal=True, label_visibility="collapsed", key="workspace_page",
 )
 if page == "Documents":
@@ -47,10 +58,10 @@ if page == "Documents":
 if page == "Weekly Report":
     st.markdown(documents_css() + weekly_report_css(), unsafe_allow_html=True)
     render_header(subtitle="Weekly report · F03/F04")
-    render_weekly_report()
+    render_weekly_report(actor)
     st.stop()
 
-render_header(subtitle="Jira Assistant · W5 Agent Playground")
+render_header(subtitle="Jira Assistant")
 
 # Scenario → xếp hàng + rerun để paint tin user trước khi agent chạy.
 if st.session_state.get("pending_prompt"):
@@ -63,12 +74,11 @@ if st.session_state.get("pending_prompt"):
 
 left, main, right = st.columns([0.22, 0.45, 0.33], gap="medium")
 with left:
-    render_sidebar()
+    render_sidebar(local_demo=local_demo)
 with main:
     render_chat_panel()
 with right:
     render_inspector()
 
-st.caption(
-    "Mock = no LLM · Live = Agents SDK · Docs: evidence/w5/UI_README.md"
-)
+if local_demo:
+    st.caption("Mock = no LLM · Live = Agents SDK · Docs: evidence/w5/UI_README.md")

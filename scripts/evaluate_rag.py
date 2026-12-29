@@ -1,14 +1,18 @@
 import json
+import os
 import sys
 from pathlib import Path
 import requests
 import re
 from collections import Counter
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from app.report_auth import ReportActor, demo_token, local_demo_enabled
+
 GOLD_DATA = ROOT / "data/evaluation/rag_gold.json"
 MANIFEST = ROOT / "data/documents/manifest.json"
-API_URL = "http://127.0.0.1:8000/ask"
 OUTPUT_FILE = ROOT / "evidence/w4/w4_rag_eval.json"
 PASS_HITS = 26  # Gate 2: >=85% của 30 câu (0.85*30 = 25.5 -> cần >=26)
 
@@ -142,7 +146,14 @@ def score_case(gold: dict, predicted: dict) -> dict:
 
 
 def evaluate():
+    load_dotenv(ROOT / ".env")
+    api_url = os.environ.get("DELIVERY_API_URL", "http://127.0.0.1:8000").rstrip("/") + "/ask"
     cases = load_gold_cases()
+    projects = {case["project_id"] for case in cases}
+    tokens = {
+        project: demo_token(ReportActor(project, "member")) if local_demo_enabled() else os.environ[f"W7_EVAL_{project}_TOKEN"]
+        for project in projects
+    }
 
     results = []
     hits = 0
@@ -161,9 +172,9 @@ def evaluate():
 
         try:
             response = requests.post(
-                API_URL,
+                api_url,
                 json={"question": question, "project_id": project_id},
-                headers={"X-Allowed-Project": project_id},
+                headers={"Authorization": f"Bearer {tokens[project_id]}"},
                 timeout=30
             )
             response.raise_for_status()

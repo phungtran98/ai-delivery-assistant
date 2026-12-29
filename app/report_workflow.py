@@ -1,7 +1,6 @@
 """Build and persist a weekly draft from authorized RAG and Jira evidence."""
 import json
 import logging
-import os
 import time
 from collections.abc import Callable
 from typing import Literal, TypeVar
@@ -14,7 +13,8 @@ from openai import APIConnectionError, APIStatusError
 from app import reports
 from app.agent import tools as jira
 from app.agent.analyze import sprint_health_evidence
-from app.agent.context import set_allowed_project
+from app.agent.context import reset_allowed_project, set_allowed_project
+from app.agent.errors import JiraRequestError
 from app.rag.retriever import search_similar
 from app.report_evidence import evidence_ref, facts_supported
 from app.schemas import DocumentEvidence, JiraEvidence, ReportCreate, ReportResponse, ReportScope, ReportSections
@@ -66,15 +66,16 @@ def _retryable_source_error(exc: Exception) -> bool:
 
 
 def _read_source(name: str, run_id: UUID, fetch: Callable[[], T]) -> T | None:
-    for attempt in (1, 2):
+    attempts = 1 if name == "jira" else 2
+    for attempt in range(1, attempts + 1):
         started = time.perf_counter()
         try:
             result = fetch()
-        except (httpx.HTTPError, APIConnectionError, APIStatusError, psycopg.Error,
+        except (JiraRequestError, httpx.HTTPError, APIConnectionError, APIStatusError, psycopg.Error,
                 RuntimeError, KeyError, TypeError, ValueError) as exc:
             logger.warning("report_run=%s step=%s attempt=%d outcome=error type=%s duration_ms=%.0f",
                            run_id, name, attempt, type(exc).__name__, (time.perf_counter() - started) * 1000)
-            if attempt == 2 or not _retryable_source_error(exc):
+            if attempt == attempts or not _retryable_source_error(exc):
                 return None
         else:
             logger.info("report_run=%s step=%s attempt=%d outcome=ok duration_ms=%.0f",
@@ -97,11 +98,11 @@ def _document_evidence(scope: ReportScope) -> list[DocumentEvidence]:
 
 
 def _jira_evidence(scope: ReportScope) -> tuple[list[JiraEvidence], dict]:
-    set_allowed_project(scope.project_id)
+    project_token = set_allowed_project(scope.project_id)
     try:
         issues = jira.get_sprint_issues(scope.project_id, scope.sprint_id)
     finally:
-        set_allowed_project(None)
+        reset_allowed_project(project_token)
     if not isinstance(issues, list) or any(
         issue["project_id"] != scope.project_id or issue["sprint_id"] != scope.sprint_id
         for issue in issues
@@ -146,12 +147,6 @@ def generate_draft(
     for attempt in (1, 2):
         started = time.perf_counter()
         try:
-            if os.environ.get("W6_LOG_LLM_PAYLOAD") == "1":
-                logger.info(
-                    "report_run=%s step=llm_request attempt=%d payload=%s",
-                    run_id, attempt,
-                    json.dumps({"system": REPORT_PROMPT, "user": context}, ensure_ascii=False),
-                )
             sections = generate_report_sections(REPORT_PROMPT, context)
             claims = [claim for section in SECTIONS for claim in getattr(sections, section)]
             cited = {ref for claim in claims for ref in claim.refs}

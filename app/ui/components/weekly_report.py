@@ -5,15 +5,15 @@ from typing import Any
 from uuid import UUID
 from difflib import unified_diff
 from html import escape
-import os
 import re
 
 import httpx
 import streamlit as st
 
 from app.agent.analyze import sprint_health_evidence
-from app.report_auth import PROJECTS, ReportActor, demo_token
+from app.report_auth import PROJECTS, ReportActor, demo_token, local_demo_enabled
 from app.report_evidence import is_sprint_totals_line
+from app.ui.api import delivery_request
 
 _STATUSES = {
     "draft": "Draft", "awaiting_review": "Pending review", "approved": "Approved", "rejected": "Rejected",
@@ -41,14 +41,15 @@ _REVISION_ERRORS = {
 }
 
 
+def _token(actor):
+    if local_demo_enabled():
+        return demo_token(actor)
+    return st.session_state["delivery_token"]
+
+
 def _request(method, path, actor, payload=None):
-    api = os.environ.get("DELIVERY_API_URL", "http://127.0.0.1:8000").rstrip("/")
     try:
-        response = httpx.request(
-            method, api + path, headers={
-                "Authorization": f"Bearer {demo_token(actor)}",
-            }, json=payload, timeout=120.0,
-        )
+        response = delivery_request(method, path, _token(actor), json=payload)
         response.raise_for_status()
         return response.json()
     except KeyError:
@@ -395,14 +396,8 @@ def _report_list(actor, reports, panel_key):
 
 
 def _admin_resolve_report_id(actor, query: str) -> str | None:
-    api = os.environ.get("DELIVERY_API_URL", "http://127.0.0.1:8000").rstrip("/")
     try:
-        response = httpx.get(
-            f"{api}/reports/lookup",
-            params={"query": query},
-            headers={"Authorization": f"Bearer {demo_token(actor)}"},
-            timeout=60.0,
-        )
+        response = delivery_request("GET", "/reports/lookup", _token(actor), params={"query": query}, timeout=60)
         response.raise_for_status()
         return response.json()["report_id"]
     except httpx.HTTPStatusError as exc:
@@ -519,12 +514,16 @@ def _admin_audit(actor):
             st.caption("No history for this report yet.")
 
 
-def render_weekly_report():
-    controls = st.columns(2)
-    project = controls[0].selectbox("Project", PROJECTS, index=1, key="weekly_project")
-    role = controls[1].radio("Demo account", ["Member", "PM", "Admin"], horizontal=True, key="weekly_role")
-    role_value = {"Member": "member", "PM": "pm", "Admin": "admin"}[role]
-    actor = ReportActor(project, role_value)
+def render_weekly_report(actor=None):
+    if actor is None:
+        controls = st.columns(2)
+        project = controls[0].selectbox("Project", PROJECTS, index=1, key="weekly_project")
+        role = controls[1].radio("Demo account", ["Member", "PM", "Admin"], horizontal=True, key="weekly_role")
+        role_value = {"Member": "member", "PM": "pm", "Admin": "admin"}[role]
+        actor = ReportActor(project, role_value)
+    else:
+        st.caption(f"Project {actor.project_id} · {actor.role}")
+    project = actor.project_id
 
     if message := st.session_state.pop("weekly_report_feedback", None):
         st.success(message)

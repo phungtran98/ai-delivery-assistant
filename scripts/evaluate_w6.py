@@ -128,8 +128,7 @@ def conflicting_sources(api):
     return check_conflict(report)
 
 
-def approve_and_send(api, source):
-    report = copy_draft(api, source)
+def approve_and_send(api, report):
     assert action(api, report, "approve", 403)["detail"] == "report_pm_required"
     approve(api, report)
     assert action(api, report, "send", 403)["detail"] == "report_pm_required"
@@ -196,10 +195,10 @@ def check_events(api, report, expected):
 
 def unavailable_source(api, source):
     if source == "jira":
-        name, exc = "app.report_workflow.jira.get_sprint_issues", httpx.ReadTimeout("injected timeout")
+        failure = patch.object(workflow.jira._http, "get", side_effect=httpx.ReadTimeout("injected timeout"))
     else:
-        name, exc = "app.report_workflow.search_similar", psycopg.OperationalError("injected connection error")
-    with patch(name, side_effect=exc) as failed:
+        failure = patch("app.report_workflow.search_similar", side_effect=psycopg.OperationalError("injected connection error"))
+    with failure as failed:
         report = generate(api)
     assert failed.call_count == 2 and report["missing_sources"] == [source]
     assert "**Missing sources:**" in report["content"]
@@ -279,6 +278,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=OUT)
     output_dir = parser.parse_args().output_dir
     load_dotenv(ROOT / ".env")
+    os.environ["DELIVERY_MODE"] = "local"
     os.environ.setdefault("W6_REPORT_DEMO_SECRET", uuid4().hex)
     original_dsn = os.environ["DATABASE_URL"]
     schema = "w6_eval_" + uuid4().hex

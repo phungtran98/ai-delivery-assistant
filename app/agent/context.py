@@ -1,13 +1,17 @@
 """Ngữ cảnh người dùng: project được phép. Không lấy từ câu hỏi."""
 from __future__ import annotations
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 
 _allowed_project: ContextVar[str | None] = ContextVar("allowed_project", default=None)
 _force_transport_error: ContextVar[bool] = ContextVar("force_transport_error", default=False)
 
 
-def set_allowed_project(project_id: str | None) -> None:
-    _allowed_project.set(project_id)
+def set_allowed_project(project_id: str | None) -> Token:
+    return _allowed_project.set(project_id)
+
+
+def reset_allowed_project(token: Token) -> None:
+    _allowed_project.reset(token)
 
 
 def get_allowed_project() -> str:

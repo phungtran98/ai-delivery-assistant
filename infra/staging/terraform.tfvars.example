@@ -1,0 +1,7 @@
+aws_region     = "ap-southeast-1"
+aws_account_id = "000000000000"
+
+# Phase đầu kiểm tra qua SSM; bật hostname sau khi xác nhận chuyển DNS.
+staging_hostname            = ""
+create_github_oidc_provider = true
+instance_type               = "t4g.small"

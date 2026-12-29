@@ -60,19 +60,19 @@ def lookup_report(actor: Actor, query: Annotated[str, Query(min_length=4, max_le
         logger.info("actor=%s action=lookup outcome=report_admin_required", actor.actor_id)
         raise HTTPException(status_code=403, detail="report_admin_required")
     try:
-        report_id, matched_by = reports.resolve_report_lookup(query)
+        report_id, matched_by = reports.resolve_report_lookup(query, actor.audit_scope)
     except reports.ReportNotFound as exc:
-        logger.info("actor=%s action=lookup query=%s outcome=report_not_found", actor.actor_id, query)
+        logger.info("actor=%s action=lookup outcome=report_not_found", actor.actor_id)
         raise HTTPException(status_code=404, detail="report_not_found") from exc
     except reports.ReportLookupAmbiguous as exc:
-        logger.info("actor=%s action=lookup query=%s outcome=ambiguous count=%d",
-                    actor.actor_id, query, len(exc.candidates))
+        logger.info("actor=%s action=lookup outcome=ambiguous count=%d",
+                    actor.actor_id, len(exc.candidates))
         raise HTTPException(status_code=409, detail={
             "error": "report_lookup_ambiguous",
             "candidates": [str(item) for item in exc.candidates],
         }) from exc
-    logger.info("actor=%s action=lookup query=%s outcome=ok report_id=%s matched_by=%s",
-                actor.actor_id, query, report_id, matched_by)
+    logger.info("actor=%s action=lookup outcome=ok report_id=%s matched_by=%s",
+                actor.actor_id, report_id, matched_by)
     return ReportLookupResponse(report_id=report_id, matched_by=matched_by)
 
 
@@ -82,7 +82,7 @@ def read_pipeline_log(report_id: UUID, actor: Actor):
         logger.info("actor=%s report_id=%s action=pipeline_log outcome=report_admin_required", actor.actor_id, report_id)
         raise HTTPException(status_code=403, detail="report_admin_required")
     history = _storage_call(
-        reports.report_history_by_id, report_id,
+        reports.report_history_by_id, report_id, actor.audit_scope,
         audit=f"report_id={report_id} actor={actor.actor_id} action=pipeline_log_meta",
     )
     run_id = history.report.generation_run_id or report_logs.generation_run_id_from_log(report_id)
@@ -104,7 +104,7 @@ def read_pipeline_log(report_id: UUID, actor: Actor):
 def read_report_history(report_id: UUID, actor: Actor):
     audit = f"report_id={report_id} actor={actor.actor_id} action=history"
     if actor.role == "admin":
-        return _storage_call(reports.report_history_by_id, report_id, audit=audit)
+        return _storage_call(reports.report_history_by_id, report_id, actor.audit_scope, audit=audit)
     return _storage_call(reports.report_history, report_id, actor.project_id, audit=audit)
 
 

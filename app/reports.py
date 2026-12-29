@@ -1,5 +1,6 @@
 """Persistence for weekly report drafts."""
 import os
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -125,16 +126,20 @@ def report_history(report_id: UUID, project_id: str) -> ReportHistory:
     return ReportHistory.model_validate({"report": row, "versions": versions, "events": events})
 
 
-def resolve_report_lookup(query: str) -> tuple[UUID, Literal["id", "prefix"]]:
+def resolve_report_lookup(query: str, projects: tuple[str, ...]) -> tuple[UUID, Literal["id", "prefix"]]:
     text = query.strip()
     try:
         report_id = UUID(text)
     except ValueError:
         report_id = None
+    if report_id is None and not re.fullmatch(r"[0-9a-fA-F-]{4,36}", text):
+        raise ReportNotFound()
+    project_filter = list(projects)
     with _connect() as conn:
         if report_id is not None:
             row = conn.execute(
-                "SELECT report_id FROM reports WHERE report_id = %s AND deleted_at IS NULL", (report_id,),
+                "SELECT report_id FROM reports WHERE report_id = %s AND project_id = ANY(%s) AND deleted_at IS NULL",
+                (report_id, project_filter),
             ).fetchone()
             if row is None:
                 raise ReportNotFound()
@@ -143,10 +148,10 @@ def resolve_report_lookup(query: str) -> tuple[UUID, Literal["id", "prefix"]]:
         rows = conn.execute(
             """
             SELECT report_id FROM reports
-            WHERE deleted_at IS NULL AND report_id::text ILIKE %s
+            WHERE deleted_at IS NULL AND project_id = ANY(%s) AND report_id::text LIKE %s
             ORDER BY updated_at DESC LIMIT 6
             """,
-            (pattern,),
+            (project_filter, pattern),
         ).fetchall()
     if not rows:
         raise ReportNotFound()
@@ -155,11 +160,12 @@ def resolve_report_lookup(query: str) -> tuple[UUID, Literal["id", "prefix"]]:
     return rows[0]["report_id"], "prefix"
 
 
-def report_history_by_id(report_id: UUID) -> ReportHistory:
+def report_history_by_id(report_id: UUID, projects: tuple[str, ...]) -> ReportHistory:
     with _connect() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         row = conn.execute(
-            "SELECT * FROM reports WHERE report_id = %s AND deleted_at IS NULL", (report_id,),
+            "SELECT * FROM reports WHERE report_id = %s AND project_id = ANY(%s) AND deleted_at IS NULL",
+            (report_id, list(projects)),
         ).fetchone()
         if row is None:
             raise ReportNotFound()
