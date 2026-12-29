@@ -19,6 +19,16 @@ variable "github_repository" {
   default     = "phungtran98/ai-delivery-assistant"
 }
 
+variable "github_oidc_repository_claim" {
+  type        = string
+  description = "GitHub OIDC repository claim với ID bất biến theo dạng owner@id/repo@id. Để null nếu repo dùng định dạng cũ."
+  default     = "phungtran98@58502837/ai-delivery-assistant@1452863869"
+  validation {
+    condition     = var.github_oidc_repository_claim == null ? true : can(regex("^[A-Za-z0-9_.-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$", var.github_oidc_repository_claim))
+    error_message = "Use the immutable GitHub owner@id/repo@id format or null for legacy subjects."
+  }
+}
+
 variable "deploy_branch" {
   type        = string
   description = "Nhánh GitHub khớp điều kiện sub của OIDC."

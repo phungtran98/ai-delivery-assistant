@@ -1,6 +1,9 @@
 aws_region     = "ap-southeast-1"
 aws_account_id = "000000000000"
 
+# Claim định danh repo hiện tại. Nếu đổi GitHub repo, cập nhật cả owner ID và repository ID.
+github_oidc_repository_claim = "phungtran98@58502837/ai-delivery-assistant@1452863869"
+
 # Phase đầu kiểm tra qua SSM; bật hostname sau khi xác nhận chuyển DNS.
 staging_hostname            = ""
 create_github_oidc_provider = true
