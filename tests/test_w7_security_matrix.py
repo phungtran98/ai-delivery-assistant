@@ -30,7 +30,7 @@ def stage(monkeypatch):
     return TestClient(main.app), {"Authorization": f"Bearer {token}"}
 
 
-@pytest.mark.parametrize("case", CASES, ids=[case["test_id"] for case in CASES])
+@pytest.mark.parametrize("case", CASES, ids=[f'{case["test_id"]} - {case["scenario"]}' for case in CASES])
 def test_week7_security_case(case, stage, monkeypatch, caplog):
     api, auth = stage
     case_id = case["test_id"]
