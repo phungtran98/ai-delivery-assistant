@@ -15,14 +15,8 @@ variable "aws_account_id" {
 
 variable "github_oidc_repository_claim" {
   type        = string
-  description = "Exact GitHub owner/repository claim for the deploy branch, including IDs if enabled."
+  description = "Exact GitHub owner/repository claim for the W7 environment, including IDs if enabled."
   default     = "phungtran98@58502837/ai-delivery-assistant@1452863869"
-}
-
-variable "deploy_branch" {
-  type        = string
-  description = "Branch allowed to assume the GitHub deployment role."
-  default     = "w7"
 }
 
 variable "create_github_oidc_provider" {

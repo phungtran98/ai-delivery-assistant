@@ -68,7 +68,7 @@ resource "aws_iam_role" "github" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_oidc_repository_claim}:ref:refs/heads/${var.deploy_branch}"
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_oidc_repository_claim}:environment:w7-staging"
         }
       }
     }]
@@ -93,16 +93,24 @@ resource "aws_iam_role_policy" "github" {
       { Effect = "Allow", Action = ["iam:PassRole"], Resource = [for role in aws_iam_role.execution : role.arn], Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } },
       { Effect = "Allow", Action = ["ecs:DescribeServices", "ecs:UpdateService"], Resource = aws_ecs_service.api.id },
       {
-        Effect    = "Allow"
-        Action    = ["ecs:RunTask"]
-        Resource  = "arn:aws:ecs:${var.aws_region}:${var.aws_account_id}:task-definition/${local.name}-bootstrap:*"
+        Effect = "Allow"
+        Action = ["ecs:RunTask"]
+        Resource = [
+          "arn:aws:ecs:${var.aws_region}:${var.aws_account_id}:task-definition/${local.name}-bootstrap:*",
+          "arn:aws:ecs:${var.aws_region}:${var.aws_account_id}:task-definition/${local.name}-api:*",
+        ]
         Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.staging.arn } }
       },
       { Effect = "Allow", Action = ["ecs:DescribeTasks"], Resource = "arn:aws:ecs:${var.aws_region}:${var.aws_account_id}:task/${aws_ecs_cluster.staging.name}/*" },
       { Effect = "Allow", Action = ["lambda:UpdateFunctionCode", "lambda:GetFunctionConfiguration"], Resource = aws_lambda_function.jira.arn },
       { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.frontend.arn },
       { Effect = "Allow", Action = ["s3:PutObject"], Resource = "${aws_s3_bucket.frontend.arn}/*" },
-      { Effect = "Allow", Action = ["cloudfront:CreateInvalidation"], Resource = aws_cloudfront_distribution.staging.arn },
+      { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.releases.arn },
+      { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"], Resource = [
+        "${aws_s3_bucket.releases.arn}/releases/*",
+        "${aws_s3_bucket.releases.arn}/state/*",
+      ] },
+      { Effect = "Allow", Action = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], Resource = aws_cloudfront_distribution.staging.arn },
     ]
   })
 }

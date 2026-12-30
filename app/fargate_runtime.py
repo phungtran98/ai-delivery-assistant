@@ -77,10 +77,12 @@ def main() -> None:
         init_database()
         ingest_documents()
         seed_alpha_training_users(password=seed_password)
+    elif mode == "verify-jira":
+        verify_jira()
     elif mode == "api":
         os.execvp("uvicorn", ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"])
     else:
-        raise ValueError("Expected the api or bootstrap task mode")
+        raise ValueError("Expected the api, bootstrap or verify-jira task mode")
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ output "release_config" {
   description = "GitHub repository variable W7_RELEASE_CONFIG. Contains identifiers only."
   value = {
     region             = var.aws_region
+    db_resource_id     = aws_db_instance.staging.resource_id
     repository         = aws_ecr_repository.api.name
     registry           = split("/", aws_ecr_repository.api.repository_url)[0]
     cluster            = aws_ecs_cluster.staging.name
@@ -35,10 +36,11 @@ output "release_config" {
         assignPublicIp = "ENABLED"
       }
     }
-    jira_function = aws_lambda_function.jira.function_name
-    web_bucket    = aws_s3_bucket.frontend.bucket
-    distribution  = aws_cloudfront_distribution.staging.id
-    url           = "https://${aws_cloudfront_distribution.staging.domain_name}"
+    jira_function  = aws_lambda_function.jira.function_name
+    web_bucket     = aws_s3_bucket.frontend.bucket
+    release_bucket = aws_s3_bucket.releases.bucket
+    distribution   = aws_cloudfront_distribution.staging.id
+    url            = "https://${aws_cloudfront_distribution.staging.domain_name}"
   }
 }
 

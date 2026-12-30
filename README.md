@@ -239,18 +239,13 @@ and [demo walkthrough](evidence/w6/w6_walkthrough.md).
 
 ### W7 authenticated MVP
 
-Set `DELIVERY_MODE=staging` for FastAPI, Mock Jira and Streamlit. Issue separate credentials for the member and PM who will demo the same project.
+Open the [W7 staging UI](https://ai-delivery-asistant.tigerz2h.click/) and sign in with the demo Member or PM account for the same project. CloudFront serves the React/Vite UI from private S3. The UI uses the same-origin `/api/*` routes and sends the access token from the current session. Staging users and issued access token hashes are stored in PostgreSQL.
 
-```bash
-python -m app.report_auth --actor-id alpha-reviewer --project ALPHA --role pm
-python -m app.report_auth --actor-id alpha-author --project ALPHA --role member
-```
+Use **Knowledge Q&A** or **Sprint analysis** to explore the project, or open **Weekly reports**. Generate a draft as Member, submit it, then sign in as PM to approve it and record a simulated send. The Jira mock uses read-only sample data.
 
-Add the account entries printed by the commands to the JSON array in the API's runtime variable `W7_ACCOUNTS_JSON`. Give each token only to its account owner. Rotate a token by issuing a replacement and removing the old entry. An admin can receive additional read-only report audit scopes using repeated `--audit-project` options.
+For a new staging stack, follow the [deployment runbook](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md#2-cấu-hình-secrets-manager) to seed demo users and give FastAPI and Mock Jira the same `W7_JIRA_SERVICE_TOKEN`. `W7_ACCOUNTS_JSON` supports provisioned bearer tokens for API clients. A password-based UI deployment can set it to the string `[]`. Store credentials in Secrets Manager and share demo account details through a private channel.
 
-CloudFront serves the staging UI at `/` and the UI calls the same-origin API with the signed-in user's access token. Start with Knowledge Q&A or Sprint analysis, or open Weekly reports as a Member and then sign in as the project's PM to review. The local W2 demo retains its own route. Supply the same `W7_JIRA_SERVICE_TOKEN` to FastAPI and the private Mock Jira service.
-
-Use `X-Request-ID` from the API response to find a request in the logs and correlate the report run or Jira calls. Configure `LLM_INPUT_USD_PER_1M`, `LLM_OUTPUT_USD_PER_1M` and `EMBEDDING_USD_PER_1M` for the models in use. The Jira transport allows up to two attempts per read on transient errors. See the [W7 checklist](evidence/w7/W7_CHECKLIST.md) for verification.
+Use the response header `X-Request-ID` to find the request in CloudWatch and correlate it with the report run or Jira calls. To estimate model spend, set `LLM_INPUT_USD_PER_1M`, `LLM_OUTPUT_USD_PER_1M` and `EMBEDDING_USD_PER_1M` for the deployed models. Jira reads use up to two attempts for transient errors. See the [W7 acceptance checklist](evidence/w7/W7_CHECKLIST.md) and [staging evidence](evidence/w7/W7_STAGING_EVIDENCE.md).
 
 #### W7 container and ECS Fargate release
 
@@ -261,6 +256,8 @@ python -m pytest -q tests/test_w7_security_matrix.py
 ```
 
 For staging, CloudFront serves the Vite frontend from private S3 and routes `/api/*` through an internal ALB to FastAPI on ECS Fargate. RDS runs PostgreSQL and pgvector. The read-only mock Jira runs on Lambda behind HTTP API Gateway. See the [deployment checklist](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md), [Terraform state setup](evidence/w7/W7_TERRAFORM_REMOTE_STATE.md), and [Singapore cost estimate](evidence/w7/W7_FARGATE_COST.md).
+
+Open a pull request into `w7` to run CI, or push a `w7-v*` tag to build, test and deploy a release. To restore a successful release, run **W7 rollback staging** from the default branch and provide its `release_tag`. The workflow reuses its ECR image and archived Lambda and frontend artifacts. See the [release and rollback runbook](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md#3-phát-hành-và-rollback-qua-github-actions) for environment setup, database checks and verification.
 
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)

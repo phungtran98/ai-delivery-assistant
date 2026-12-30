@@ -16,40 +16,29 @@ flowchart TD
     EDGE --> SETUP["Lấy URL CloudFront và các Terraform outputs"]
     API --> SETUP
     DB --> SECRETS["Nhập cấu hình và mật khẩu vào Secrets Manager"]
-    SETUP --> GITHUB["Cấu hình GitHub variables"]
+    SETUP --> GITHUB["Cấu hình GitHub Environment và variables"]
     SECRETS --> ENABLE["Bật CD sau khi hạ tầng và secrets đã sẵn sàng"]
     GITHUB --> ENABLE
 ```
 
 ECS khởi tạo với **0 task API**. Lần release đầu tiên chuẩn bị database rồi mới bật API. S3 backend giữ Terraform state riêng với S3 frontend. Checklist bên dưới có các lệnh và biến cần điền.
 
-### 2. Release sau khi push hoặc bấm Run workflow
+### 2. Phát hành theo tag và rollback
 
 ```mermaid
 flowchart TD
-    PUSH["Push nhánh w7 hoặc Run workflow"] --> TF["Terraform fmt và validate"]
-    PUSH --> TEST["Pytest và 10 ca bảo mật W7"]
-    PUSH --> BUILD["Build image ARM64, frontend Vite và Mock Jira ZIP"]
-    BUILD --> SMOKE["Docker smoke và test gói Lambda"]
-    TF --> GATE{"Tất cả job pass, nhánh w7 và W7_DEPLOY_ENABLED=true?"}
-    TEST --> GATE
-    SMOKE --> GATE
-    GATE -->|Không| STOP["Dừng ở CI"]
-    GATE -->|Có| OIDC["GitHub nhận quyền deploy tạm thời qua OIDC"]
-    OIDC --> ECR["Push image theo commit SHA và lấy digest cố định từ ECR"]
-    ECR --> LAMBDA["Cập nhật ZIP của Mock Jira trên Lambda"]
-    LAMBDA --> BOOT["Chạy ECS task chuẩn bị DB một lần bằng image vừa test"]
-    BOOT --> CHECKDB{"Jira, schema, dữ liệu tìm kiếm và tài khoản mẫu đã sẵn sàng?"}
-    CHECKDB -->|Không| FAIL["Dừng release và xem log"]
-    CHECKDB -->|Có| UPDATE["Cập nhật ECS service lên revision mới với 1 task API"]
-    UPDATE --> READY{"ECS ổn định, readyz trả ready và session ẩn danh trả 401?"}
-    READY -->|Không| FAIL
-    READY -->|Có| S3["Upload CSS và JS vào S3 trước, index.html sau"]
-    S3 --> CF["Gửi yêu cầu làm mới cache trang chủ CloudFront và kiểm tra URL"]
-    CF --> DEMO["Mở link staging để demo"]
+    PR["Pull request vào w7"] --> CI["Terraform validate, test Python, build và smoke"]
+    TAG["Push tag w7-v* từ w7"] --> TEST["Terraform validate, test Python, build và smoke"]
+    TEST --> STORE["Push API image lên ECR, lưu ZIP, frontend và metadata vào S3 release"]
+    STORE --> SHIP["Cập nhật Lambda, bootstrap DB, rollout ECS, publish S3 và làm mới CloudFront"]
+    SHIP --> GOOD["Kiểm chứng và ghi release.json"]
+    ROLLBACK["Chạy W7 rollback staging với release_tag"] --> OLD["Kiểm tra release.json, checksum, image và schema DB"]
+    GOOD -.-> OLD
+    OLD --> RESTORE["Khôi phục ZIP Lambda, ECS task revision và frontend đã lưu"]
+    RESTORE --> CHECK["Kiểm tra Jira chỉ đọc, readiness và frontend"]
 ```
 
-Job chuẩn bị DB kiểm tra Mock Jira, bật `pgvector`, tạo schema, nạp dữ liệu tìm kiếm và tạo tài khoản mẫu. Job API sau đó chạy độc lập trên Fargate. Các bước build và kiểm tra chạy được mà không cần Terraform apply trong GitHub Actions. Pipeline kiểm tra frontend sau khi gửi yêu cầu làm mới cache CloudFront. [Workflow GitHub](../../.github/workflows/w7.yml) · [Script release](../../deploy/release-fargate.sh) · [Task chuẩn bị DB](../../app/fargate_runtime.py)
+Bootstrap của lần release có thể chuẩn bị PostgreSQL, ghi schema, nạp dữ liệu tìm kiếm và seed tài khoản mẫu. Workflow rollback chỉ dùng artifact đã phát hành và chạy kiểm tra Jira chỉ đọc. [Workflow phát hành](../../.github/workflows/w7.yml) · [Workflow rollback](../../.github/workflows/w7-rollback.yml) · [Script](../../deploy/release-fargate.sh)
 
 ### 3. Khi người dùng mở link và đăng nhập
 
@@ -85,7 +74,7 @@ flowchart LR
     B --> DB
 ```
 
-Có thể tăng số task thủ công, nhưng lần release kế tiếp sẽ đặt về **1** vì script đang truyền `--desired-count 1` và kiểm tra `runningCount == 1`. Khi bật autoscaling, cần chỉnh cả bước cập nhật service lẫn bước kiểm tra sau release để dùng số task mục tiêu động. Với dữ liệu nhỏ và demo ngắn, cấu hình vẫn dùng 1 task. Khi test tải, theo dõi độ trễ API, CPU/RAM của ECS và số kết nối RDS trước khi tăng tài nguyên. [Cấu hình ECS và RDS](../../infra/staging/services.tf) · [Lệnh deploy ECS](../../deploy/release-fargate.sh#L53)
+Có thể tăng số task thủ công, nhưng lần release kế tiếp sẽ đặt về **1** vì script đang truyền `--desired-count 1` và kiểm tra `runningCount == 1`. Khi bật autoscaling, cần chỉnh cả bước cập nhật service lẫn bước kiểm tra sau release để dùng số task mục tiêu động. Với dữ liệu nhỏ và demo ngắn, cấu hình vẫn dùng 1 task. Khi test tải, theo dõi độ trễ API, CPU/RAM của ECS và số kết nối RDS trước khi tăng tài nguyên. [Cấu hình ECS và RDS](../../infra/staging/services.tf) · [Lệnh deploy ECS](../../deploy/release-fargate.sh)
 
 ## 1. Chuẩn bị trước khi tạo tài nguyên
 
@@ -151,11 +140,14 @@ aws secretsmanager put-secret-value --secret-id delivery-w7-fargate/jira --secre
 aws secretsmanager put-secret-value --secret-id delivery-w7-fargate/seed --secret-string file:///path/to/private/seed.json
 ```
 
-## 3. Release qua GitHub Actions
+## 3. Phát hành và rollback qua GitHub Actions
 
-- [ ] Đặt GitHub repository variable `W7_GITHUB_ROLE_ARN` bằng Terraform output `github_role_arn`.
-- [ ] Đặt `W7_RELEASE_CONFIG` bằng JSON gọn từ output `release_config`. JSON chỉ chứa định danh hạ tầng.
-- [ ] Bật `W7_DEPLOY_ENABLED=true` trong thời gian review, rồi chạy workflow trên nhánh `w7`. Push mới vào nhánh này cũng chạy release khi biến đang bật.
+### Cấu hình một lần
+
+1. Tắt **W7_DEPLOY_ENABLED** trong quá trình chuyển sang phát hành theo tag. Review Terraform plan rồi apply để thêm bucket release riêng và cập nhật role OIDC.
+2. Tạo GitHub Environment **w7-staging**. Giới hạn deployment ở tag **w7-v*** và nhánh mặc định dùng để chạy rollback. Dùng ruleset cho tag release để kiểm soát người được phép tạo tag và chặn sửa hoặc xóa tag đã phát hành.
+3. Đưa workflow [w7-rollback.yml](../../.github/workflows/w7-rollback.yml) lên nhánh mặc định để GitHub hiển thị **Run workflow**. Workflow rollback lấy script triển khai từ nhánh **w7**. Cả hai job dùng cùng environment và nhóm concurrency.
+4. Cập nhật repository variables **W7_GITHUB_ROLE_ARN** và **W7_RELEASE_CONFIG** từ Terraform outputs mới. Bật **W7_DEPLOY_ENABLED=true** khi staging đã sẵn sàng.
 
 ```bash
 terraform -chdir=infra/staging output -raw github_role_arn
@@ -163,16 +155,36 @@ terraform -chdir=infra/staging output -json release_config | jq -c .
 terraform -chdir=infra/staging output -raw staging_url
 ```
 
-Job release xác thực bằng GitHub OIDC, cập nhật Mock Jira Lambda, đẩy image có digest cố định lên ECR, chạy ECS task chuẩn bị DB rồi cập nhật ECS service. Sau đó pipeline đợi ECS ổn định, kiểm tra `/api/readyz`, xác nhận `/api/session` từ chối phiên chưa đăng nhập, và publish frontend.
+### Phát hành một phiên bản
 
-- [ ] Kiểm tra trang đăng nhập CloudFront, hỏi đáp F01 có nguồn, phân tích F02 gọi Jira, tạo báo cáo và duyệt F03/F04. Ghi lại staging URL, pipeline, request ID và báo cáo security.
-- [ ] Kiểm tra task CPU/RAM và log của API khi thử tạo báo cáo. Theo dõi thời gian phản hồi và điều chỉnh cấu hình dựa trên số đo.
+Pull request vào **w7** chạy CI. Push trực tiếp lên **w7** cập nhật Git. Để phát hành, tạo một tag mới từ commit đã có trên remote **w7** rồi push tag. Ví dụ sau tạo **w7-v1** từ commit đã push của nhánh **w7**.
+
+```bash
+git fetch origin w7
+git tag -a w7-v1 origin/w7 -m "W7 release v1"
+git push origin refs/tags/w7-v1
+```
+
+GitHub Actions kiểm tra Terraform, chạy regression và các ca security, build và smoke-test ARM64, frontend Vite và Lambda ZIP. Job deploy xác thực tag và commit thuộc **w7**, lấy image digest từ ECR và lưu gói ở **releases/<tag>/bundle.tar.gz** trong bucket release. Workflow kiểm tra Lambda ZIP, readiness và auth của API, rồi so nội dung frontend qua CloudFront với artifact đã lưu. Sau khi mọi bước thành công, nó ghi **releases/<tag>/release.json** và cập nhật **state/live.json**.
+
+Khi rerun một release chưa hoàn tất, job dùng lại gói đã lưu nếu có. Khi tag đã có manifest thành công, workflow rollback là đường chạy lại đúng phiên bản đó. Artifact GitHub dùng để chuyển file giữa các job trong lần release. S3 release và ECR giữ bản dùng cho rollback trong thời gian stack W7 còn tồn tại.
+
+### Khôi phục ứng dụng khi có lỗi
+
+1. Xác định tag từng hoạt động tốt từ lần release thành công. Kiểm tra **state/live.json** nếu cần đối chiếu bản được xác minh gần nhất.
+2. Vào **Actions → W7 rollback staging → Run workflow**. Chọn nhánh mặc định và nhập tag, ví dụ **release_tag=w7-v1**.
+3. Workflow đối chiếu manifest, checksum gói, image digest ECR, task definition ECS và trạng thái bootstrap của RDS trước khi thay đổi ứng dụng. Workflow dùng lại đúng ZIP Lambda, revision ECS và frontend đã lưu. Sau khi thay ZIP, một task ECS chạy kiểm tra Jira chỉ đọc. Workflow xác minh readiness, auth và bytes của frontend sau khi CloudFront hoàn tất invalidation.
+4. Đối chiếu phần tóm tắt GitHub Actions với **release.json**. Đăng nhập và mở một báo cáo mẫu để xác nhận nghiệp vụ.
+
+Rollback ứng dụng dùng lại database hiện tại. Nếu bootstrap của lần triển khai gần nhất còn ở trạng thái **pending**, RDS đã được thay, hoặc fingerprint của schema khác bản muốn khôi phục, workflow sẽ dừng ở bước kiểm tra. Kiểm tra schema và khôi phục theo quy trình database riêng, hoặc phát hành bản sửa tương thích. Nếu triển khai bị ngắt giữa Lambda, ECS và frontend, các thành phần có thể đang khác phiên bản. Xem log job, chọn tag đã nghiệm thu và chạy rollback khi điều kiện DB cho phép.
+
+Lượt nghiệm thu đầu tiên cần hai tag staging. Phát hành **w7-v1**, phát hành **w7-v2**, rồi rollback về **w7-v1** và đối chiếu image digest, Lambda ZIP và frontend với manifest của **w7-v1**.
 
 ## 4. Dừng cuối đợt review
 
-- [ ] Tắt `W7_DEPLOY_ENABLED` để lần push sau không khởi động lại API.
+- [ ] Tắt `W7_DEPLOY_ENABLED` để tag mới hoặc lệnh rollback không khởi động lại API.
 - [ ] Dùng cùng backend để review destroy plan. Chỉ destroy khi đã hoàn tất demo và xác nhận có thể xóa dữ liệu mẫu.
-- [ ] Xác minh ECS, ALB, RDS và CloudFront W7 đã được xóa. RDS được cấu hình không tạo snapshot cuối cho đợt demo ngắn. Bucket state riêng được xử lý theo chính sách lưu của team.
+- [ ] Xác minh ECS, ALB, RDS và CloudFront W7 đã được xóa. RDS được cấu hình không tạo snapshot cuối cho đợt demo ngắn. Destroy stack cũng dọn bucket release và ECR của W7. Giữ bản sao artifact cần thiết trước khi dọn. Bucket state riêng được xử lý theo chính sách lưu của team.
 
 ```bash
 terraform -chdir=infra/staging plan -destroy -out=w7-fargate-destroy.tfplan
