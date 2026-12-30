@@ -1,37 +1,28 @@
-# W7 — Auth, validation/retry và telemetry
+# W7 — Kiểm tra triển khai và bảo mật
 
-Phạm vi gồm F01 Knowledge Q&A, F02 Sprint Analysis, F03 Weekly Report và F04 PM Review. Nguồn yêu cầu là slide v12, trang in 34–35.
+Phạm vi gồm F01 Knowledge Q&A, F02 Sprint Analysis, F03 Weekly Report và F04 PM Review. Tiêu chí nghiệm thu lấy từ [slide v12, trang in 34–35](../../documents/TMA_AI_Engineering_Fast_Track_Member_Package_v12_Self_Learning_Ready.pptx).
 
-## 1. Xác thực và phân quyền
+| Yêu cầu | Triển khai và bằng chứng |
+| --- | --- |
+| Dockerize và deploy staging qua CI/CD | React/Vite phục vụ từ S3 qua CloudFront. FastAPI chạy trên ECS Fargate, PostgreSQL/pgvector chạy trên RDS, Jira mock chạy trên Lambda. [Staging](https://ai-delivery-asistant.tigerz2h.click/) · [Runbook](W7_DEPLOY_STEP_BY_STEP.md) · [Pipeline 52718225628](https://github.com/phungtran98/ai-delivery-assistant/actions/runs/52718225628) |
+| Xác thực và phạm vi dự án | Tài khoản và hash của token được lưu trong PostgreSQL. API kiểm tra token và project. Jira mock kiểm tra service token và chỉ đọc fixture. API yêu cầu PM và phiên bản hợp lệ để gửi mô phỏng. |
+| Kiểm tra đầu vào và retry | API kiểm tra project, sprint và tham số công cụ trước khi gọi Jira. Jira client chờ tối đa 5 giây mỗi lượt, tối đa hai lần thử với lỗi tạm. Bản nháp thiếu nguồn bị chặn gửi mô phỏng. |
+| Theo dõi latency, token, chi phí và tool trace | Dùng `X-Request-ID` để nối request với `report_run_id` và bước Jira. Chi phí model phụ thuộc đơn giá được cấu hình. Xem [bằng chứng staging](W7_STAGING_EVIDENCE.md) để biết các trường đã ghi nhận. |
+| Functional regression và safety cases | Artefact `w7-security-results` của bản c2b625d ghi **10/10 ca đạt**. Suite offline chạy lại trên cùng checkout ghi **105 pass**, bao gồm 10 ca security. Fixture smoke test trả **PASS**. [Workflow](../../.github/workflows/w7.yml) · [Bộ ca W7](../../tests/test_w7_security_matrix.py) |
+| Kiểm tra log với dữ liệu nhạy cảm | Test kiểm tra token, câu hỏi và payload mẫu không xuất hiện trong telemetry của ca kiểm thử. Kết quả áp dụng cho phạm vi test đã chạy. [Test telemetry và khử dữ liệu nhạy cảm](../../tests/test_w7_hardening.py) |
 
-- [x] Dùng chung Bearer auth cho RAG, Sprint Analysis và Reports. Backend xác định tài khoản, role và phạm vi dự án từ cấu hình runtime.
-- [x] Streamlit staging dùng token của phiên đăng nhập. Mock Jira yêu cầu credential dịch vụ ở staging. Documents editor chỉ dùng local.
-- [x] Giới hạn report lookup, history và pipeline log theo phạm vi admin được cấp. Kiểm tra vai trò PM và phiên bản đã duyệt khi gửi mô phỏng.
-- [x] Kiểm tra thiếu/sai token, truy cập chéo dự án và quyền member/PM ở API.
+## Phạm vi kiểm thử
 
-## 2. Kiểm tra đầu vào và retry
+Kết quả chạy local dùng cùng phạm vi với CI offline, gộp thêm bộ SEC-01–10 mà CI chạy ở job step riêng.
 
-- [x] Validate project, sprint ID và issue key trước khi gọi Jira. Từ chối scope ngoài quyền trước khi truy xuất.
-- [x] Timeout Jira 5 giây và tối đa hai lần thử cho mỗi lượt đọc gặp lỗi tạm thời. Báo cáo partial ghi rõ nguồn thiếu và bị chặn gửi.
-- [x] RAG phân tách nội dung tài liệu khỏi chỉ dẫn và abstain khi thiếu citation hợp lệ.
-- [x] Kiểm tra số lần gọi upstream, trường hợp input sai và trường hợp trả lời thiếu nguồn.
+```bash
+python scripts/smoke_test.py
+python -m pytest -q -m 'not live_model' --ignore=tests/test_review_runner.py --ignore=tests/test_w3_security.py
+```
 
-## 3. Telemetry
+Bốn test đánh dấu `live_model` được loại khỏi lượt chạy offline. `test_w3_security.py` dùng trực tiếp DB và embedding đã cấu hình. `test_review_runner.py` phụ thuộc module `app.ai_workflow` hiện không có trên nhánh W7.
 
-- [x] Liên kết request ID, report run ID và tool trace. Ghi latency, trạng thái, số lần thử, model, token và chi phí ước tính.
-- [x] Loại credential và payload thô khỏi log, trace và API pipeline log.
-- [x] Kiểm tra cả luồng thành công và luồng lỗi. Kiểm tra phép tính chi phí với giá mẫu được cấp qua biến môi trường.
+## Các điểm cần chốt trước khi mở rộng staging
 
-## Kết quả xác minh
-
-| Kiểm tra | Kết quả |
-|---|---|
-| `python -m pytest -q --ignore=tests/test_review_runner.py` | 98 pass, gồm 10 test W7 và luồng đăng nhập Streamlit |
-| `python scripts/smoke_test.py` | PASS, đủ fixture và gold case |
-| `python scripts/evaluate_w6.py --output-dir <thư-mục-tạm>` | 10/10 workflow, 3/3 ca lỗi với schema PostgreSQL tạm. Ca gửi mô phỏng dùng báo cáo được workflow tạo để giữ dấu xác minh nguồn. |
-| F01 qua FastAPI ở chế độ staging trong test | HTTP 200, 5 citation từ pgvector và model đã cấu hình. Yêu cầu sang dự án khác trả 403. |
-| F02 qua FastAPI ở chế độ staging trong test | HTTP 200, Jira mock nhận lượt đọc sprint có quyền và trace ghi token usage. |
-
-Chạy `pytest` toàn bộ vẫn vướng lỗi có từ trước khi sửa W7. `tests/test_review_runner.py` import `app.ai_workflow` nhưng module đó không có trên nhánh hiện tại.
-
-Thiết lập token, credential Mock Jira và đơn giá model theo [README](../../README.md#w7-authenticated-mvp). Chi phí RAG và report được để trống nếu chưa cấp đơn giá runtime. Docker/CI/CD, triển khai staging thật và báo cáo đối chiếu đủ 10 security case thuộc đợt tiếp theo.
+- Token cấp từ DB chưa có thời hạn. Đăng xuất xóa phiên trên giao diện. Cần xác định thời hạn và quy tắc thu hồi token ở backend. [Schema phiên](../../app/auth.sql) · [Giao diện đăng xuất](../../web/src/auth/AuthContext.tsx)
+- Giao diện hiển thị Generate cho Member. API Generate kiểm tra token và project. Cần xác định quyền tạo báo cáo của PM ở API. [Giao diện báo cáo](../../web/src/pages/ReportsPage.tsx) · [Generate API](../../app/main.py#L326)

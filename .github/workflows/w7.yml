@@ -1,5 +1,5 @@
 name: W7 CI and staging deploy
-run-name: W7 | ${{ github.ref_name }} | ${{ github.event.pull_request.title || github.event.head_commit.message || github.sha }}
+run-name: ${{ github.ref_type == 'tag' && 'Release staging' || github.event.pull_request.title }}
 
 on:
   pull_request:
