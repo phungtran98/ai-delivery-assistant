@@ -61,11 +61,12 @@ resource "aws_ecs_cluster" "staging" {
 
 locals {
   task_environment = {
-    DELIVERY_MODE = "staging"
-    DB_HOST       = aws_db_instance.staging.address
-    DB_NAME       = aws_db_instance.staging.db_name
-    DB_APP_USER   = "delivery_app"
-    MOCK_JIRA_URL = aws_apigatewayv2_api.jira.api_endpoint
+    DELIVERY_MODE   = "staging"
+    EMBEDDING_MODEL = "text-embedding-3-small"
+    DB_HOST         = aws_db_instance.staging.address
+    DB_NAME         = aws_db_instance.staging.db_name
+    DB_APP_USER     = "delivery_app"
+    MOCK_JIRA_URL   = aws_apigatewayv2_api.jira.api_endpoint
   }
   app_secret_keys = toset(["OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL", "POSTGRES_PASSWORD", "W7_ACCOUNTS_JSON"])
   app_secret_refs = concat(
