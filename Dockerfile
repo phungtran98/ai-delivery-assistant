@@ -3,6 +3,7 @@ WORKDIR /build
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ .
+ARG VITE_API_PREFIX=
 RUN npm run build
 
 FROM python:3.13-slim
@@ -14,6 +15,7 @@ RUN pip install --no-cache-dir -r requirements-runtime.txt \
     && groupadd --gid 10001 delivery \
     && useradd --uid 10001 --gid 10001 --no-create-home delivery \
     && install -d -o delivery -g delivery /app/logs
+ADD --chmod=0644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /usr/local/share/ca-certificates/aws-rds.pem
 COPY app ./app
 COPY data ./data
 COPY --from=web /build/dist ./app/static/spa

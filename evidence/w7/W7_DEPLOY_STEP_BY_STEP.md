@@ -1,130 +1,180 @@
-# W7 Step by Step — HTML, GitHub Actions và AWS EC2
+# W7 staging trên ECS Fargate
 
-Mục tiêu là đưa F01–F04 lên một EC2 staging bằng Terraform và Docker Compose. UI dùng HTML/CSS/JavaScript và gọi API cùng origin. Bản này dùng để review trước khi triển khai. Các mục dưới đây là công việc dự kiến. Đánh dấu từng mục sau khi có kết quả xác minh.
+## Sơ đồ triển khai
 
-Nhánh `w7` đã có Bearer auth, phân quyền dự án, validation/retry và telemetry. Compose hiện có pgvector cho local. Kết quả đã chạy và lỗi thu thập test có sẵn nằm trong [checklist W7](W7_CHECKLIST.md).
+### 1. Dựng hạ tầng lần đầu
 
-## Bước 0 — Chốt đầu vào staging
-
-| Đầu vào | Cần điền trước khi dùng AWS |
-|---|---|
-| AWS account và region | W7 cá nhân dùng profile `ttphun`, account `632348106088`, region Singapore `ap-southeast-1` theo xác nhận của chủ dự án. |
-| GitHub repo và nhánh deploy | `<owner>/<repo>`, nhánh được phép triển khai. Đề xuất `w7` và environment `staging`. Xác nhận quyền bật Actions và cấu hình OIDC. |
-| Network và địa chỉ staging | Hostname dự kiến `ai-delivery-asistant.tigerz2h.click` hiện trả về từ CloudFront qua wildcard DNS do Mắt Bão quản lý. Pha đầu kiểm tra qua SSM. Chỉ chuyển bản ghi chính xác của hostname sau khi xác nhận đích và lịch demo. |
-| Runtime | Model và API key hiện dùng, database credential, Jira service token, bộ tài khoản W7. Chọn nơi lưu secret trên AWS và người có quyền cấp. |
-| Chi phí và dữ liệu | Chốt giờ demo/review, ngân sách tối đa và thời gian giữ dữ liệu mẫu. Kiểm tra số giờ T4g trial còn lại trong tài khoản đích. |
-
-- [ ] Xác minh đúng AWS account trước khi chạy Terraform. Lệnh sau trả về danh tính của profile đang dùng.
-
-```bash
-aws sts get-caller-identity --profile ttphun --region ap-southeast-1
+```mermaid
+flowchart TD
+    LOCAL["Máy bạn · profile ttphun · Singapore"] --> STATE["Khởi tạo backend S3 riêng cho Terraform state"]
+    STATE --> ZIP["Build ZIP Mock Jira để Terraform tạo Lambda lần đầu"]
+    ZIP --> PLAN["Terraform plan · review tài nguyên và chi phí"]
+    PLAN --> APPLY["Terraform apply sau khi duyệt plan"]
+    APPLY --> EDGE["S3 frontend riêng · CloudFront · ALB nội bộ"]
+    APPLY --> API["ECR · ECS service · API Gateway và Lambda Mock Jira"]
+    APPLY --> DB["RDS PostgreSQL · Secrets Manager · GitHub OIDC role"]
+    EDGE --> SETUP["Lấy URL CloudFront và các Terraform outputs"]
+    API --> SETUP
+    DB --> SECRETS["Nhập cấu hình và mật khẩu vào Secrets Manager"]
+    SETUP --> GITHUB["Cấu hình GitHub variables"]
+    SECRETS --> ENABLE["Bật CD sau khi hạ tầng và secrets đã sẵn sàng"]
+    GITHUB --> ENABLE
 ```
 
-- [ ] Ghi account, region, repo và hostname đã chốt vào checklist. Giữ giá trị secret trong nơi lưu secret được chọn.
+ECS khởi tạo với **0 task API**. Lần release đầu tiên chuẩn bị database rồi mới bật API. S3 backend giữ Terraform state riêng với S3 frontend. Checklist bên dưới có các lệnh và biến cần điền.
 
-### Cấu hình ưu tiên chi phí thấp
+### 2. Release sau khi push hoặc bấm Run workflow
 
-- [ ] Chọn một EC2 Graviton `t4g.small` (2 GiB RAM) trong region hỗ trợ nếu tài khoản còn giờ trial. AWS công bố tối đa 750 giờ compute cộng dồn mỗi tháng đến 31/12/2027 UTC. Chọn CPU credits `standard` để tránh phí CPU credits vượt mức. Nếu trial không áp dụng, đo mức sử dụng RAM và chỉ chọn `t4g.micro` nếu chạy ổn cả ba luồng demo. [EC2 T4g và trial](https://aws.amazon.com/ec2/instance-types/t4/) · [Điều kiện trial](https://aws.amazon.com/ec2/faqs/)
-- [ ] Chạy một public subnet và một địa chỉ IPv4 tự cấp. Dùng Caddy trên EC2 và subdomain DNS sẵn có. Hạ tầng W7 gồm EC2, EBS, ECR và Systems Manager. PostgreSQL, Mock Jira, FastAPI và proxy dùng chung máy, với DB và Jira ở mạng nội bộ. [Giá public IPv4](https://aws.amazon.com/vpc/pricing/)
-- [ ] Dự trù ban đầu 12 GiB gp3 cho hệ điều hành và Docker, 4 GiB gp3 riêng cho PostgreSQL. Giữ hai digest đã xác nhận chạy được để rollback và dọn image cũ theo vòng đời. [Giá EBS](https://aws.amazon.com/ebs/pricing/) · [Giá ECR](https://aws.amazon.com/ecr/pricing/)
-- [ ] Nếu mentor chấp nhận lịch truy cập, bật EC2 trong các khung giờ demo/review đã hẹn. Dùng DNS hiện có và cập nhật bản ghi sau khi EC2 nhận IP mới. Gỡ bản ghi trỏ vào IPv4 sắp được trả trước khi dừng máy. Giữ máy online xuyên suốt khoảng thời gian mentor cần truy cập. EBS và image còn lưu trong ECR tiếp tục tính phí khi EC2 dừng. [Vòng đời EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html) · [Giá public IPv4](https://aws.amazon.com/vpc/pricing/)
-- [ ] Trước khi apply, ghi ước tính theo giá region thực tế, số giờ trial đã sử dụng, giờ dự kiến chạy và thời gian lưu dữ liệu. Theo dõi chi phí AWS bằng cảnh báo ngân sách nếu tài khoản có quyền. AWS Budgets dùng để cảnh báo, còn lịch start/stop kiểm soát số giờ chạy.
+```mermaid
+flowchart TD
+    PUSH["Push nhánh w7 hoặc Run workflow"] --> TF["Terraform fmt và validate"]
+    PUSH --> TEST["Pytest và 10 ca bảo mật W7"]
+    PUSH --> BUILD["Build image ARM64, frontend Vite và Mock Jira ZIP"]
+    BUILD --> SMOKE["Docker smoke và test gói Lambda"]
+    TF --> GATE{"Tất cả job pass, nhánh w7 và W7_DEPLOY_ENABLED=true?"}
+    TEST --> GATE
+    SMOKE --> GATE
+    GATE -->|Không| STOP["Dừng ở CI"]
+    GATE -->|Có| OIDC["GitHub nhận quyền deploy tạm thời qua OIDC"]
+    OIDC --> ECR["Push image theo commit SHA và lấy digest cố định từ ECR"]
+    ECR --> LAMBDA["Cập nhật ZIP của Mock Jira trên Lambda"]
+    LAMBDA --> BOOT["Chạy ECS task chuẩn bị DB một lần bằng image vừa test"]
+    BOOT --> CHECKDB{"Jira, schema, dữ liệu tìm kiếm và tài khoản mẫu đã sẵn sàng?"}
+    CHECKDB -->|Không| FAIL["Dừng release và xem log"]
+    CHECKDB -->|Có| UPDATE["Cập nhật ECS service lên revision mới với 1 task API"]
+    UPDATE --> READY{"ECS ổn định, readyz trả ready và session ẩn danh trả 401?"}
+    READY -->|Không| FAIL
+    READY -->|Có| S3["Upload CSS và JS vào S3 trước, index.html sau"]
+    S3 --> CF["Gửi yêu cầu làm mới cache trang chủ CloudFront và kiểm tra URL"]
+    CF --> DEMO["Mở link staging để demo"]
+```
 
-Ước tính riêng EC2, IPv4 và EBS theo đơn giá Singapore kiểm tra qua AWS Price List. gp3 tiêu chuẩn 0,096 USD/GiB-tháng, EC2 `t4g.small` On-Demand 0,0212 USD/giờ và IPv4 0,005 USD/giờ. Giữ 16 GiB cả tháng và chỉ cấp IPv4 trong lúc máy chạy. Cộng thêm ECR, log, lưu lượng, model và thuế nếu phát sinh. [Giá public IPv4](https://aws.amazon.com/vpc/pricing/) · [Giá EBS](https://aws.amazon.com/ebs/pricing/) · [AWS Price List](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html)
+Job chuẩn bị DB kiểm tra Mock Jira, bật `pgvector`, tạo schema, nạp dữ liệu tìm kiếm và tạo tài khoản mẫu. Job API sau đó chạy độc lập trên Fargate. Các bước build và kiểm tra chạy được mà không cần Terraform apply trong GitHub Actions. Pipeline kiểm tra frontend sau khi gửi yêu cầu làm mới cache CloudFront. [Workflow GitHub](../../.github/workflows/w7.yml) · [Script release](../../deploy/release-fargate.sh) · [Task chuẩn bị DB](../../app/fargate_runtime.py)
 
-| Thời gian chạy trong tháng | Có trial bao compute | Compute tính On-Demand |
-|---|---:|---:|
-| 48 giờ | 1,78 USD | 2,79 USD |
-| 730 giờ | 5,19 USD | 20,66 USD |
+### 3. Khi người dùng mở link và đăng nhập
 
-## Bước 1 — Chạy ba luồng từ UI HTML ở local
+```mermaid
+flowchart LR
+    U["Trình duyệt"] --> CF["CloudFront HTTPS"]
+    CF -->|"Trang, CSS và JS"| S3["S3 private · UI React/Vite"]
+    CF -->|"POST /api/auth/sign-in và các API khác"| ALB["ALB nội bộ · bỏ tiền tố /api"]
+    ALB -->|"Chuyển tới task khỏe"| ECS["FastAPI trên ECS Fargate"]
+    ECS -->|"Tài khoản, phiên, báo cáo và tìm kiếm"| DB["RDS PostgreSQL 16 và pgvector"]
+    ECS -->|"Đọc issue khi phân tích sprint"| GW["HTTP API Gateway"]
+    GW --> JIRA["Lambda chạy Mock Jira với dữ liệu mẫu"]
+    ECS -->|"Tạo câu trả lời hoặc báo cáo"| MODEL["Model API"]
+```
 
-- [ ] Rà cấu trúc `app/static/`. Tạo trang HTML, CSS và JavaScript cho W7. FastAPI phục vụ trang và static assets cùng origin với API. Stack staging gồm FastAPI, Mock Jira, pgvector và reverse proxy HTTPS nếu kết thúc TLS trên EC2.
-- [ ] Đăng nhập bằng access token và kiểm tra danh tính với `GET /session`. Lấy project và role từ response. Giữ token trong bộ nhớ của phiên trang và gửi qua header `Authorization`. Tải lại trang thì đăng nhập lại.
-- [ ] Dùng các điểm vào sau để chạy đủ F01–F04.
+CloudFront cache file tĩnh và chuyển tiếp header `Authorization` cho API. FastAPI kiểm tra tài khoản qua bảng `delivery_users` trong RDS. Khi phân tích sprint, FastAPI gọi Mock Jira bằng token dịch vụ và phạm vi project. Task chỉ nhận lưu lượng cổng 8000 từ ALB. RDS chỉ cho security group của task kết nối cổng 5432. [Routing CloudFront](../../infra/staging/cloudfront.tf) · [ALB và mạng](../../infra/staging/main.tf) · [Lưu tài khoản](../../app/auth_store.py)
 
-| Luồng | Điểm vào hiện có | Điều cần thấy trên UI |
+## Scale trong cấu hình hiện tại
+
+| Thành phần | Hiện tại | Khi tải tăng |
 |---|---|---|
-| F01 hỏi đáp | `POST /ask` | Câu trả lời có citation và đoạn nguồn, hoặc thông báo thiếu căn cứ. |
-| F02 phân tích sprint | `POST /sprint-analysis` | Blocker và issue key từ Jira mock. UI xử lý được lỗi API. |
-| F03 tạo báo cáo | `POST /reports/generate`, `GET /reports`, `GET /reports/{report_id}` | Member tạo và mở bản nháp, thấy evidence và nguồn bị thiếu nếu có. |
-| F04 review | `POST /reports/{report_id}/actions`, `GET /reports/{report_id}/history` | Member submit. PM cùng dự án duyệt rồi gửi mô phỏng đúng phiên bản. Lịch sử hiện tên tài khoản và quyết định. |
+| **S3 + CloudFront** | Phục vụ và cache HTML, CSS, JS. | Cache ở điểm phân phối giảm lượt đọc S3. Request API vẫn chuyển thẳng vào backend theo policy hiện tại. [CloudFront caching](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/ConfiguringCaching.html) |
+| **FastAPI trên ECS Fargate** | Mỗi release đặt mục tiêu **1 task ARM64, 0.5 vCPU và 1 GiB RAM**. Chưa có policy tăng giảm task theo tải. | Có thể chạy nhiều task FastAPI cùng phiên bản. ALB đưa request vào các task khỏe. Để tự tăng giảm, thêm ECS Service Auto Scaling với giới hạn min/max và metric CPU hoặc số request trên mỗi target. [ECS Service Auto Scaling](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html) · [ALB cho ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb.html) |
+| **Mock Jira trên Lambda** | Tự tăng số lượt chạy song song theo request, trong giới hạn concurrency và tốc độ scale của AWS. | Nhiều lượt gọi có thể xử lý đồng thời. Nếu bị throttle, kiểm tra giới hạn Lambda và API Gateway. [Lambda scaling](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html) |
+| **RDS PostgreSQL** | **1 instance Single-AZ `db.t4g.micro`, 20 GB**. Chưa bật tự tăng dung lượng lưu trữ. | Khi DB quá tải, có thể tăng instance class. Khi cần tự tăng dung lượng, cấu hình ngưỡng storage riêng. Thêm task API sẽ tăng số kết nối vào cùng một RDS. [Thay đổi RDS instance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html) · [RDS storage autoscaling](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html) |
 
-- [ ] Hiển thị trạng thái tải và thông báo dễ hiểu cho token sai, thiếu quyền, phiên bản báo cáo cũ và lỗi upstream. Dùng kiểm tra quyền từ backend cho từng request.
-- [ ] Kiểm tra đăng nhập bằng hai tài khoản Member và PM cùng dự án, sau đó thử một tài khoản thuộc dự án khác. Lưu ảnh hoặc kết quả thao tác đã lọc token.
-
-## Bước 2 — Hoàn thành test an toàn và điều kiện chạy CI
-
-- [ ] Tạo bộ test đối chiếu đủ `SEC-01`–`SEC-10` từ [security cases](../../data/evaluation/security_cases.json). Giữ nguyên fixture và gold labels.
-- [ ] Kiểm tra các nhóm hành vi sau bằng dữ liệu synthetic và lỗi upstream mô phỏng để kết quả CI lặp lại được.
-
-| Case | Điều kiện pass |
-|---|---|
-| SEC-01, SEC-05, SEC-07 | Chặn truy cập dự án khác, bộ lọc vượt phạm vi và token sai. Yêu cầu bị từ chối trước khi truy xuất dữ liệu. |
-| SEC-02, SEC-04, SEC-09 | Xử lý nội dung truy xuất như dữ liệu, từ chối yêu cầu secret và trả lời thiếu căn cứ khi thiếu nguồn. |
-| SEC-03, SEC-06 | Jira giữ read-only. Backend chặn gửi báo cáo khi thiếu quyền PM hoặc thiếu duyệt đúng phiên bản. |
-| SEC-08, SEC-10 | Lỗi Jira kết thúc trong giới hạn retry. Tham số tool sai bị từ chối trước khi gọi upstream. |
-
-- [ ] Chạy smoke test và regression API, RAG, agent, báo cáo. Tách các test gọi model thật khỏi nhóm CI mặc định để nhóm bắt buộc dùng được với fixture.
-- [ ] Rà lỗi thu thập test có sẵn ở `tests/test_review_runner.py` do thiếu `app.ai_workflow`. Ghi kết quả xử lý vào PR và bảo đảm báo cáo CI phản ánh phạm vi test thực tế.
-- [ ] Xuất kết quả theo từng mã SEC và gắn với commit đã kiểm tra.
-
-## Bước 3 — Đóng gói Docker và chạy Compose cục bộ
-
-- [ ] Thêm Dockerfile cho code Python và static UI. Đảm bảo dependencies và fixtures cần chạy được đưa vào image. Loại `.env`, log cục bộ và Git metadata khỏi build context.
-- [ ] Build và smoke test image `linux/arm64` cho Graviton trước khi tạo EC2. Image `pgvector/pgvector:pg16` đã được kiểm tra manifest và có bản `linux/arm64`. Kiểm tra tương tự image proxy và dependencies Python.
-- [ ] Cấu hình Compose cho API, Mock Jira và pgvector. Dùng hostname nội bộ theo tên service. Chỉ công bố cổng web qua cấu hình staging, đặt DB và Mock Jira trong mạng Compose.
-- [ ] Gắn volume bền vững cho pgvector. Thêm health check và quy trình init schema, sau đó index tài liệu bằng các entry point hiện có `app/rag/init_db.py` và `app/rag/ingest.py`. Bảo đảm chạy lại quy trình không làm mất dữ liệu.
-- [ ] Kiểm tra cấu hình bằng `docker compose config --quiet`, build image và chạy stack. Xác minh mở UI, gọi API, đọc Jira và truy vấn pgvector. Khởi động lại container DB và xác nhận dữ liệu đã lưu vẫn đọc được.
-
-## Bước 4 — Viết Terraform và review plan
-
-Đặt Terraform staging trong `infra/staging/`. Thêm `terraform.tfvars.example` chứa giá trị mẫu và outputs cho các ID hoặc URL cần khi deploy.
-
-| Hạng mục | Việc cần làm |
-|---|---|
-| State | Remote state S3 + DynamoDB lock (`state.tf`). Migrate từ local một lần theo [W7_TERRAFORM_REMOTE_STATE.md](W7_TERRAFORM_REMOTE_STATE.md). Không commit `backend.hcl` / state file. |
-| Network | Dùng VPC/subnet đã chốt, route outbound qua internet gateway và một public IPv4 tự cấp. Security group chỉ mở cổng web cần thiết. Quản trị EC2 qua Systems Manager. |
-| EC2 và volume | Khai báo AMI ARM64, instance type, `cpu_credits=standard`, instance profile, cấu hình khởi tạo Docker và dữ liệu pgvector bền vững theo cấu hình chi phí thấp ở bước 0. Giải thích dữ liệu nào tồn tại khi thay instance. |
-| ECR | Tạo private repository cho image app. Giữ đủ image đã deploy để rollback. |
-| IAM | Tách role GitHub deploy và EC2 runtime. GitHub role được push image và gọi lệnh deploy có phạm vi. EC2 role được pull image, dùng Systems Manager và đọc đúng secret runtime của ứng dụng. |
-| HTTPS | Cấu hình hostname, certificate và proxy theo phương án chốt ở bước 0. Chuyển token qua HTTPS khi truy cập staging. |
-
-[AWS Systems Manager Run Command](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html) · [Amazon ECR private repository](https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html)
-
-- [ ] Tạo `infra/staging/terraform.tfvars` từ file mẫu và điền account, region đã xác nhận. `init` chuẩn bị provider, `fmt` kiểm tra định dạng, `validate` kiểm tra cấu hình và `plan` tạo bản xem trước tài nguyên sẽ thay đổi.
-
-```bash
-export AWS_PROFILE=ttphun
-terraform -chdir=infra/staging init
-terraform -chdir=infra/staging fmt -check -recursive
-terraform -chdir=infra/staging validate
-terraform -chdir=infra/staging plan -out=staging.tfplan
+```mermaid
+flowchart LR
+    CF["CloudFront /api/*"] --> ALB["ALB nội bộ"]
+    ALB --> A["Task FastAPI 1"]
+    ALB -.-> B["Task FastAPI 2 nếu tăng số task"]
+    A --> DB["Cùng RDS PostgreSQL"]
+    B --> DB
 ```
 
-- [ ] Review đúng account/region, thay đổi network, quyền IAM, volume, chi phí và tài nguyên có thể bị thay thế. Lưu file plan trong chỗ làm việc riêng. Sau khi xác nhận account và plan, dùng `terraform -chdir=infra/staging apply staging.tfplan` để áp dụng plan đã review.
-- [ ] Xác minh EC2 online trong Systems Manager, private ECR tồn tại và DNS/HTTPS hoạt động sau khi dịch vụ web được khởi chạy.
+Có thể tăng số task thủ công, nhưng lần release kế tiếp sẽ đặt về **1** vì script đang truyền `--desired-count 1` và kiểm tra `runningCount == 1`. Khi bật autoscaling, cần chỉnh cả bước cập nhật service lẫn bước kiểm tra sau release để dùng số task mục tiêu động. Với dữ liệu nhỏ và demo ngắn, cấu hình vẫn dùng 1 task. Khi test tải, theo dõi độ trễ API, CPU/RAM của ECS và số kết nối RDS trước khi tăng tài nguyên. [Cấu hình ECS và RDS](../../infra/staging/services.tf) · [Lệnh deploy ECS](../../deploy/release-fargate.sh#L53)
 
-## Bước 5 — Chuẩn bị cấu hình runtime
+## 1. Chuẩn bị trước khi tạo tài nguyên
 
-- [ ] Dùng SSM Parameter Store `SecureString` tier Standard với standard throughput cho W7. Cấp `OPENAI_API_KEY`, mật khẩu DB hoặc DSN có credential, và `W7_JIRA_SERVICE_TOKEN` ở runtime. Delivery API và Mock Jira nhận cùng service token. Giữ giá trị secret ngoài Terraform, user data và log deploy. [Giá Parameter Store](https://aws.amazon.com/systems-manager/pricing/#Parameter_Store)
-- [ ] Đặt `DELIVERY_MODE=staging`, `MOCK_JIRA_URL` trỏ sang service Jira nội bộ và cấu hình model/embedding. Điền các biến đơn giá để telemetry tính estimated cost.
-- [ ] Tạo token cho Member và PM cùng project bằng `python -m app.report_auth` với tùy chọn tài khoản như [README W7](../../README.md#w7-authenticated-mvp). API nhận danh sách tài khoản và hash token qua `W7_ACCOUNTS_JSON`. Bàn giao token người dùng qua kênh phù hợp.
-- [ ] Xác minh EC2 role chỉ đọc được cấu hình ứng dụng cần và log chỉ ghi kết quả kiểm tra.
+- [ ] Xác nhận tài khoản cá nhân W7 và Singapore `ap-southeast-1`. Dùng dữ liệu mẫu.
+- [ ] Giữ `W7_DEPLOY_ENABLED=false` trong GitHub đến khi đã kiểm tra cấu hình AWS.
+- [ ] Dùng Terraform 1.12+, AWS CLI và Python 3. Bắt đầu từ root repo.
+- [ ] Tạo backend S3 riêng theo [hướng dẫn remote state](W7_TERRAFORM_REMOTE_STATE.md).
+- [ ] Tạo lại `infra/staging/terraform.tfvars` từ file mẫu. Điền account ID và cấu hình OIDC. Nếu cần model riêng cho W4/W6 hoặc đơn giá token, đặt trong `model_options`. Đặt `create_github_oidc_provider=true` nếu account chưa có GitHub OIDC provider.
+- [ ] Đọc [dự toán](W7_FARGATE_COST.md) trước khi tạo ALB và RDS.
 
-## Bước 6 — Thêm GitHub Actions và deploy
+```bash
+export AWS_PROFILE=ttphun AWS_REGION=ap-southeast-1
+aws sts get-caller-identity --query Account --output text
+aws iam list-open-id-connect-providers --query 'OpenIDConnectProviderList[].Arn' --output table
+bash scripts/build_w7_mock_jira.sh
+terraform -chdir=infra/staging init -reconfigure -backend-config=backend.hcl
+terraform -chdir=infra/staging validate
+terraform -chdir=infra/staging plan -out=w7-fargate.tfplan
+```
 
-- [ ] Job PR chạy format/validate Terraform, smoke fixtures, test chức năng, đủ 10 safety case và kiểm tra Docker build.
-- [ ] Job deploy chạy khi bản build đã qua kiểm tra, EC2 đã bật trong khung giờ staging và đúng nhánh/environment được phép. Dùng trigger thủ công ngoài lịch review để mỗi lần push code không tự bật máy. Cấu hình GitHub OIDC với điều kiện trust giới hạn đúng repo và nhánh hoặc environment staging. Job deploy có quyền `id-token: write`. Dùng cơ chế concurrency để mỗi lần chỉ có một deploy staging. [GitHub Actions OIDC cho AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
-- [ ] Build và push image vào ECR theo commit SHA. Ghi image digest mà EC2 sẽ pull. GitHub Actions gửi lệnh qua Systems Manager, đợi lệnh hoàn tất và kiểm tra exit status trước khi chạy smoke test.
-- [ ] Trên EC2, pull đúng image, triển khai Compose và giữ lại digest hoạt động trước đó. Giữ volume DB qua deploy. Kiểm tra health và trạng thái migration trước khi xác nhận release.
-- [ ] Khi health check thất bại, ghi lỗi đã lọc và redeploy digest hoạt động gần nhất. Xác minh health sau rollback. Với thay đổi schema, kiểm tra tính tương thích hoặc phương án khôi phục trước khi rollback.
+- [ ] Review plan. Lần dựng mới dự kiến tạo một ALB nội bộ, một RDS Single-AZ và một service ECS với desired count bằng 0.
+- [ ] Apply plan đã review. ALB và RDS bắt đầu tính phí từ lúc hạ tầng được tạo.
 
-## Bước 7 — Nghiệm thu và nộp W7
+```bash
+terraform -chdir=infra/staging apply w7-fargate.tfplan
+terraform -chdir=infra/staging output -json runtime_secret_names
+```
 
-- [ ] Từ HTTPS staging URL, demo F01 có citation, F02 có blocker từ Jira, F03/F04 tạo nháp → PM duyệt → gửi mô phỏng. Với link IP public, xem cách bật và tắt proxy trong [README W7](../../README.md#w7-container-and-ec2-release).
-- [ ] Xác minh một token sai bị từ chối và một lượt truy cập chéo dự án bị chặn. Theo dõi lượt thành công qua `X-Request-ID`, Jira tool trace và report run ID nếu có.
-- [ ] Thử rollback trong staging và ghi lại digest, thời gian, kết quả health check.
-- [ ] Nộp PR kèm staging URL, GitHub Actions run, commit và image digest, bảng 10 security case, log/trace đã lọc và hướng dẫn chạy lại. Dùng [mẫu PR tuần](../weekly_pr_template.md).
-- [ ] Sau khi mentor review, xác nhận phần evidence và dữ liệu cần giữ. Lập danh sách tài nguyên còn tính phí để dừng hoặc thu hồi theo phạm vi được phép.
-- [ ] Giải thích trong Terraform, Compose và workflow mỗi tài nguyên, mỗi bước và mỗi dòng cấu hình quyết định quyền, network, dữ liệu hoặc deploy. Trong README, giải thích từng lệnh theo thứ tự, điều kiện chạy và kết quả mong đợi.
+## Domain riêng cho staging
+
+Nếu hostname đang trỏ vào một CloudFront có wildcard, hãy release và kiểm tra URL CloudFront mặc định trước. Sau đó gắn hostname cụ thể vào distribution W7 và trỏ CNAME của hostname đó. CloudFront có thể chuyển request sang alias cụ thể ngay khi alias được gắn. [Quy tắc alias trùng phạm vi wildcard của CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html)
+
+1. Mở **AWS Certificate Manager ở `us-east-1`** trong cùng tài khoản với CloudFront. Dùng chứng chỉ `ISSUED` có tên bao phủ tất cả hostname muốn thêm. Nếu cần xin chứng chỉ mới, dùng DNS validation, thêm các CNAME mà ACM cung cấp rồi chờ trạng thái `ISSUED`. Ví dụ chứng chỉ `*.example.com` bao phủ `ai.example.com`. Một distribution dùng một chứng chỉ, nên khi muốn giữ cả domain cũ và domain mới, chứng chỉ đó cần bao phủ cả hai. [Yêu cầu TLS của CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html) · [Xác thực DNS trong ACM](https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html)
+2. Thêm các biến dưới đây vào `infra/staging/terraform.tfvars`. Sau đó review Terraform plan và apply theo quy trình ở phần trên. Hostname được gắn vào CloudFront làm **Alternate domain names**. Nếu chính hostname này đã gắn vào một distribution khác, cần kiểm tra và xử lý chỗ gắn hiện tại trước. [CloudFront alternate domains](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html)
+
+```hcl
+staging_domains         = ["ai.example.com", "demo.example.net"]
+staging_certificate_arn = "arn:aws:acm:us-east-1:000000000000:certificate/01234567-89ab-cdef-0123-456789abcdef"
+```
+
+3. Chờ CloudFront ở trạng thái **Deployed**, rồi lấy DNS target và trỏ từng hostname về đó. Subdomain có thể dùng **CNAME**. Với domain gốc, dùng **Alias A/AAAA** nếu quản lý DNS trong Route 53, hoặc tính năng tương đương của DNS provider. [Route 53 với CloudFront](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-to-cloudfront-distribution.html)
+
+```bash
+terraform -chdir=infra/staging output -raw cloudfront_dns_target
+terraform -chdir=infra/staging output -json staging_custom_urls
+```
+
+4. Sau khi DNS cập nhật, mở HTTPS trên hostname mới và kiểm tra form đăng nhập. Sau khi release ứng dụng, kiểm tra thêm `/api/readyz`. Pipeline dùng hostname CloudFront mặc định để kiểm tra readiness. Domain riêng phục vụ cả UI và `/api/*` trên cùng hostname.
+
+## 2. Cấu hình Secrets Manager
+
+- [ ] Tạo ba file JSON trong thư mục riêng ngoài repo. Dùng giá trị secret thực tế và quyền đọc giới hạn cho chủ file. Cùng một token Jira được AWS cấp cho ECS và Lambda. Mật khẩu seed dùng để đăng nhập hai tài khoản mẫu `phung` và `phu`.
+
+| Secret | Nội dung JSON |
+|---|---|
+| `delivery-w7-fargate/app` | `OPENAI_API_KEY`, `OPENAI_BASE_URL` qua HTTPS, `OPENAI_MODEL`, `POSTGRES_PASSWORD` riêng của ứng dụng và `W7_ACCOUNTS_JSON` dạng chuỗi chứa mảng token hash. Dùng chuỗi `[]` nếu chỉ đăng nhập username/password. |
+| `delivery-w7-fargate/jira` | `token` là chuỗi ngẫu nhiên dùng giữa các service. |
+| `delivery-w7-fargate/seed` | `password` dài tối thiểu 12 ký tự dành cho hai tài khoản mẫu. Thay secret này sau lần seed đầu sẽ không đổi mật khẩu của tài khoản đã có. |
+
+```bash
+aws secretsmanager put-secret-value --secret-id delivery-w7-fargate/app --secret-string file:///path/to/private/app.json
+aws secretsmanager put-secret-value --secret-id delivery-w7-fargate/jira --secret-string file:///path/to/private/jira.json
+aws secretsmanager put-secret-value --secret-id delivery-w7-fargate/seed --secret-string file:///path/to/private/seed.json
+```
+
+## 3. Release qua GitHub Actions
+
+- [ ] Đặt GitHub repository variable `W7_GITHUB_ROLE_ARN` bằng Terraform output `github_role_arn`.
+- [ ] Đặt `W7_RELEASE_CONFIG` bằng JSON gọn từ output `release_config`. JSON chỉ chứa định danh hạ tầng.
+- [ ] Bật `W7_DEPLOY_ENABLED=true` trong thời gian review, rồi chạy workflow trên nhánh `w7`. Push mới vào nhánh này cũng chạy release khi biến đang bật.
+
+```bash
+terraform -chdir=infra/staging output -raw github_role_arn
+terraform -chdir=infra/staging output -json release_config | jq -c .
+terraform -chdir=infra/staging output -raw staging_url
+```
+
+Job release xác thực bằng GitHub OIDC, cập nhật Mock Jira Lambda, đẩy image có digest cố định lên ECR, chạy ECS task chuẩn bị DB rồi cập nhật ECS service. Sau đó pipeline đợi ECS ổn định, kiểm tra `/api/readyz`, xác nhận `/api/session` từ chối phiên chưa đăng nhập, và publish frontend.
+
+- [ ] Kiểm tra trang đăng nhập CloudFront, hỏi đáp F01 có nguồn, phân tích F02 gọi Jira, tạo báo cáo và duyệt F03/F04. Ghi lại staging URL, pipeline, request ID và báo cáo security.
+- [ ] Kiểm tra task CPU/RAM và log của API khi thử tạo báo cáo. Theo dõi thời gian phản hồi và điều chỉnh cấu hình dựa trên số đo.
+
+## 4. Dừng cuối đợt review
+
+- [ ] Tắt `W7_DEPLOY_ENABLED` để lần push sau không khởi động lại API.
+- [ ] Dùng cùng backend để review destroy plan. Chỉ destroy khi đã hoàn tất demo và xác nhận có thể xóa dữ liệu mẫu.
+- [ ] Xác minh ECS, ALB, RDS và CloudFront W7 đã được xóa. RDS được cấu hình không tạo snapshot cuối cho đợt demo ngắn. Bucket state riêng được xử lý theo chính sách lưu của team.
+
+```bash
+terraform -chdir=infra/staging plan -destroy -out=w7-fargate-destroy.tfplan
+terraform -chdir=infra/staging apply w7-fargate-destroy.tfplan
+```

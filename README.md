@@ -248,32 +248,19 @@ python -m app.report_auth --actor-id alpha-author --project ALPHA --role member
 
 Add the account entries printed by the commands to the JSON array in the API's runtime variable `W7_ACCOUNTS_JSON`. Give each token only to its account owner. Rotate a token by issuing a replacement and removing the old entry. An admin can receive additional read-only report audit scopes using repeated `--audit-project` options.
 
-The staging UI is served at `/` by FastAPI and calls the same-origin API with the signed-in user's access token. Start with Knowledge Q&A or Sprint analysis, or open Weekly reports as a Member and then sign in as the project's PM to review. The local W2 demo retains its own route. Supply the same `W7_JIRA_SERVICE_TOKEN` to FastAPI and the private Mock Jira service.
+CloudFront serves the staging UI at `/` and the UI calls the same-origin API with the signed-in user's access token. Start with Knowledge Q&A or Sprint analysis, or open Weekly reports as a Member and then sign in as the project's PM to review. The local W2 demo retains its own route. Supply the same `W7_JIRA_SERVICE_TOKEN` to FastAPI and the private Mock Jira service.
 
 Use `X-Request-ID` from the API response to find a request in the logs and correlate the report run or Jira calls. Configure `LLM_INPUT_USD_PER_1M`, `LLM_OUTPUT_USD_PER_1M` and `EMBEDDING_USD_PER_1M` for the models in use. The Jira transport allows up to two attempts per read on transient errors. See the [W7 checklist](evidence/w7/W7_CHECKLIST.md) for verification.
 
-#### W7 container and EC2 release
+#### W7 container and ECS Fargate release
 
 ```bash
 docker build -t delivery-w7:local .
 bash scripts/smoke_w7_container.sh delivery-w7:local
 python -m pytest -q tests/test_w7_security_matrix.py
-terraform fmt -check -recursive infra
 ```
 
-The first command builds the local image. The smoke script creates an isolated Compose project, initializes pgvector and a synthetic fixture, checks the HTML and authenticated API, and removes its temporary containers and volume. The security command verifies all ten fixture cases and the last command checks HCL formatting.
-
-Follow the [EC2 deployment checklist](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md) to initialize and plan `infra/staging` from the Terraform operator's machine. After an apply, keep `infra/staging/terraform.tfstate` on that machine and maintain a private backup outside Git. Later changes and cleanup use that same state. GitHub Actions validates Terraform and deploys the tested image independently of the local state. The initial private plan leaves `staging_hostname` empty and the web listener bound to the EC2 loopback address.
-
-Put `OPENAI_BASE_URL` (HTTPS), `OPENAI_MODEL`, `OPENAI_API_KEY`, `POSTGRES_PASSWORD`, `W7_JIRA_SERVICE_TOKEN` and `W7_ACCOUNTS_JSON` under the `/delivery/w7/` SSM Parameter Store prefix. Use Standard SecureString for credentials. Set optional model overrides, embedding model and prices as needed. The EC2 release script derives the database URL and initializes schema and the synthetic index with the deployed image.
-
-Set `create_github_oidc_provider=true` when this Terraform stack manages the account's GitHub OIDC provider. New GitHub repositories use an immutable owner and repository ID in their subject. The example claim matches this repo. Copy Terraform outputs to GitHub repository variables `W7_GITHUB_ROLE_ARN`, `W7_ECR_REPOSITORY`, `W7_INSTANCE_ID`, and `W7_SSM_DOCUMENT`. Set `W7_AWS_REGION` to the approved region. Set `W7_DEPLOY_ENABLED=true` after the EC2 bootstrap and runtime parameters are ready. A push to `w7` runs CI and releases the tested ARM64 image when CD is enabled. AWS uses OIDC for that branch and SSM Run Command for the single instance. [GitHub OIDC trust policy](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
-
-Use `bash scripts/ssm_w7.sh` for a remote terminal or `bash scripts/ssm_w7.sh tunnel` to access the deployed private UI at `http://127.0.0.1:18000`. The local AWS CLI and Session Manager plugin are required. The script finds the running W7 instance in Singapore using `ttphun`; run it with `--help` for overrides.
-
-For a public demo, coordinate the exact DNS record with its operator, set `staging_hostname` in Terraform and `STAGING_HOSTNAME` under the SSM prefix, and set GitHub's `W7_STAGING_URL` after HTTPS and DNS are ready. CI then also checks public readiness. To roll back, run the dedicated SSM document with the last known-good ECR digest. The workflow keeps the database volume and the release script restores the last good digest if private readiness fails after launch.
-
-For direct public IP access, set `staging_public_ipv4` to the running EC2's `public_ipv4` output and leave `staging_hostname` empty. Review the Terraform plan before applying it. Then run the newly configured `public_ip_proxy_ssm_document` on the instance with operation `start`. The proxy opens the same W7 UI/API through HTTPS. Port 80 handles the certificate challenge and HTTPS redirect. The IP certificate renews automatically while the instance is running. Set `W7_STAGING_URL` in GitHub to the working HTTPS URL so CD checks public readiness. If the auto-assigned IPv4 changes after stop/start, update `staging_public_ipv4`, review and apply the plan, run the proxy document again, and update the GitHub variable. To close public access, run the document with operation `stop`, then clear both variables and apply the reviewed plan. [Let's Encrypt IP certificates](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/)
+For staging, CloudFront serves the Vite frontend from private S3 and routes `/api/*` through an internal ALB to FastAPI on ECS Fargate. RDS runs PostgreSQL and pgvector. The read-only mock Jira runs on Lambda behind HTTP API Gateway. See the [deployment checklist](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md), [Terraform state setup](evidence/w7/W7_TERRAFORM_REMOTE_STATE.md), and [Singapore cost estimate](evidence/w7/W7_FARGATE_COST.md).
 
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)

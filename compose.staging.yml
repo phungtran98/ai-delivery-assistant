@@ -26,7 +26,7 @@ services:
       MOCK_JIRA_URL: http://jira:8001
       W7_ACCOUNTS_JSON: ${W7_ACCOUNTS_JSON:?Configure W7 accounts}
       W7_JIRA_SERVICE_TOKEN: ${W7_JIRA_SERVICE_TOKEN:?Configure the private Jira service token}
-    # Loopback publish supports SSM tunnels; the public listener is Caddy.
+    # Publish locally for the container smoke test.
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     depends_on:
@@ -67,26 +67,5 @@ services:
       timeout: 3s
       retries: 15
     logging: *bounded-logs
-  caddy:
-    image: caddy:2-alpine
-    profiles: [https]
-    restart: unless-stopped
-    command: ["caddy", "reverse-proxy", "--from", "${STAGING_HOSTNAME:-localhost}", "--to", "api:8000"]
-    ports: ["80:80", "443:443"]
-    volumes:
-      - caddy-data:/data
-    depends_on:
-      api: {condition: service_healthy}
-    logging: *bounded-logs
-  caddy-edge:
-    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    profiles: [cloudfront]
-    restart: unless-stopped
-    command: ["caddy", "reverse-proxy", "--from", ":80", "--to", "api:8000"]
-    ports: ["80:80"]
-    depends_on:
-      api: {condition: service_healthy}
-    logging: *bounded-logs
 volumes:
   pgdata:
-  caddy-data:

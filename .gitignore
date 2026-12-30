@@ -19,3 +19,4 @@ infra/staging/backend.ci.hcl
 *.auto.tfvars.json
 terraform.tfvars
 terraform.tfvars.json
+/infra/staging/mock-jira.zip

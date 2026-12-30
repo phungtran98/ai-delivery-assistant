@@ -1,90 +1,29 @@
-# Terraform remote state (S3) cho W7 staging
+# Terraform remote state cho W7 Fargate
 
-Mục tiêu: **state** (bản đồ EC2, VPC, ECR đã tạo) nằm trên **S3**, không chỉ file local — tránh mất file → `terraform plan` tưởng phải **tạo lại** toàn bộ hạ tầng.
+State dùng bucket S3 riêng với versioning và S3 lockfile. Bucket này được tạo độc lập và tồn tại qua các lần dựng hoặc huỷ workload. GitHub Actions dùng quyền release ứng dụng. Terraform plan và apply do người vận hành chạy với đúng backend.
 
-**Không** liên quan job GitHub **deploy app** (`release.sh` vẫn chạy mỗi push `w7` khi CD bật). Remote state chỉ bảo vệ **thay đổi Terraform infra**.
-
-## Tài nguyên mới trong code
-
-| Resource | Tên |
-|----------|-----|
-| S3 bucket | `delivery-w7-staging-tfstate-<AWS_ACCOUNT_ID>` |
-| DynamoDB lock | `delivery-w7-staging-tflock` |
-| Object key | `w7/staging/terraform.tfstate` |
-
-Khai báo backend: `backend "s3" {}` trong [`infra/staging/main.tf`](../../infra/staging/main.tf) + file cấu hình [`backend.hcl.example`](../../infra/staging/backend.hcl.example).
-
----
-
-## Lần đầu (đã có EC2 từ state **local**)
-
-Chạy trên máy có `terraform.tfvars` và file `infra/staging/terraform.tfstate` cũ.
-
-### Bước 1 — Tạo bucket + bảng lock (vẫn dùng state local)
+## Tạo backend lần đầu
 
 ```bash
-export AWS_PROFILE=ttphun   # profile của bạn
-cd infra/staging
-terraform init -backend=false
-terraform apply -target=aws_s3_bucket.terraform_state \
-  -target=aws_s3_bucket_public_access_block.terraform_state \
-  -target=aws_s3_bucket_versioning.terraform_state \
-  -target=aws_s3_bucket_server_side_encryption_configuration.terraform_state \
-  -target=aws_dynamodb_table.terraform_lock
+export AWS_PROFILE=ttphun AWS_REGION=ap-southeast-1
+w7_account_id=$(aws sts get-caller-identity --query Account --output text)
+w7_state_bucket="delivery-w7-fargate-tfstate-$w7_account_id"
+
+aws s3api create-bucket --bucket "$w7_state_bucket" --region "$AWS_REGION" \
+  --create-bucket-configuration "LocationConstraint=$AWS_REGION"
+aws s3api put-public-access-block --bucket "$w7_state_bucket" \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket "$w7_state_bucket" --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket "$w7_state_bucket" \
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+
+cp infra/staging/backend.hcl.example infra/staging/backend.hcl
+# Thay 000000000000 trong backend.hcl bằng account ID đã kiểm tra, rồi chạy init.
+terraform -chdir=infra/staging init -reconfigure -backend-config=backend.hcl
 ```
 
-Ghi output `terraform_state_bucket` và `terraform_lock_table` (hoặc theo quy tắc tên ở trên).
+Object key là `w7/fargate/terraform.tfstate`. Dùng backend mới cho stack Fargate. State của lần triển khai trước chỉ giữ làm bản lưu lịch sử. Nếu bucket staging mới đã tồn tại, xác nhận quyền sở hữu, cấu hình bảo vệ và key đang dùng trước khi chạy lại lệnh.
 
-### Bước 2 — Chuyển state lên S3
+Quyền tối thiểu của người chạy Terraform gồm quyền list scope prefix state, đọc/ghi file state và đọc/ghi/xóa file `.tflock`. Giữ `backend.hcl`, `terraform.tfvars`, plan và state ngoài Git.
 
-```bash
-cp backend.hcl.example backend.hcl
-# Sửa bucket = delivery-w7-staging-tfstate-<12-chữ-số-account>
-terraform init -backend-config=backend.hcl -migrate-state
-# Xác nhận migrate khi được hỏi
-```
-
-### Bước 3 — Apply IAM GitHub (quyền đọc/ghi state) nếu đổi `iam.tf`
-
-```bash
-terraform plan
-terraform apply
-```
-
-Sao lưu file `terraform.tfstate` local cũ vào nơi an toàn rồi có thể xóa trên máy (state chính đã ở S3).
-
-### Bước 4 (tuỳ chọn) — CI plan dùng cùng state
-
-Trên GitHub repository variables:
-
-- `W7_TF_STATE_BUCKET` = tên bucket bước 1  
-- `W7_TF_LOCK_TABLE` = `delivery-w7-staging-tflock` (mặc định workflow)  
-- `W7_TERRAFORM_PLAN_ENABLED=true` (+ `W7_AWS_ACCOUNT_ID`, OIDC như deploy)
-
-Role GitHub đã được cấp `s3` + `dynamodb` lock trên bucket state trong [`iam.tf`](../../infra/staging/iam.tf). `terraform plan` trên AWS vẫn có thể thiếu quyền **đọc EC2/VPC** — khi đó plan đầy đủ vẫn chạy **local** sau `init -backend-config=backend.hcl`.
-
----
-
-## Setup mới (chưa từng apply)
-
-1. `cp terraform.tfvars.example terraform.tfvars` và `backend.hcl.example backend.hcl` (sửa account).  
-2. `terraform init -backend-config=backend.hcl` → sẽ lỗi nếu bucket chưa tồn tại.  
-3. `terraform init -backend=false` → `apply` (tạo mọi thứ kể cả bucket) → `init -backend-config=backend.hcl -migrate-state`.
-
-Hoặc làm targeted apply bucket như bước 1 ở trên rồi migrate.
-
----
-
-## Kiểm tra
-
-```bash
-aws s3 ls s3://delivery-w7-staging-tfstate-<ACCOUNT_ID>/w7/staging/
-terraform plan   # sau init với backend.hcl — should show 0 to add nếu infra đã khớp
-```
-
----
-
-## Liên kết
-
-- [W7_DEPLOY_STEP_BY_STEP.md](W7_DEPLOY_STEP_BY_STEP.md) — bước apply/plan tổng thể  
-- [W7_WORKFLOW_GUIDE.md](W7_WORKFLOW_GUIDE.md) — CI job 01–02
+Dùng `terraform init -backend=false` cho kiểm tra cú pháp trong CI. Các thao tác hạ tầng dùng `init -backend-config=backend.hcl`. Khi kết thúc demo, destroy workload trước. Nếu cần xóa bucket backend riêng, lưu bản state theo quy trình của team và xử lý cả các version của bucket sau khi xác nhận không còn tài nguyên được quản lý.

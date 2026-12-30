@@ -1,50 +1,48 @@
-output "github_role_arn" {
-  value = aws_iam_role.github.arn
-}
-
-output "ecr_repository" {
-  value = aws_ecr_repository.app.name
-}
-
-output "instance_id" {
-  value = aws_instance.app.id
-}
-
-output "ssm_document" {
-  value = aws_ssm_document.release.name
-}
-
-output "public_ipv4" {
-  value = aws_instance.app.public_ip
-}
-
 output "staging_url" {
-  value = var.staging_public_ipv4 != "" ? "https://${var.staging_public_ipv4}" : (
-    var.staging_hostname == "" ? null : "https://${var.staging_hostname}"
-  )
+  description = "Default CloudFront HTTPS link used for staging readiness."
+  value       = "https://${aws_cloudfront_distribution.staging.domain_name}"
 }
 
-output "public_ip_proxy_ssm_document" {
-  value = try(aws_ssm_document.public_ip_proxy[0].name, null)
+output "cloudfront_dns_target" {
+  description = "CloudFront hostname for DNS CNAME or Alias records."
+  value       = aws_cloudfront_distribution.staging.domain_name
 }
 
-output "cloudfront_distribution_id" {
-  value = try(aws_cloudfront_distribution.w7[0].id, null)
+output "staging_custom_urls" {
+  description = "Custom HTTPS URLs configured on this distribution."
+  value       = [for hostname in sort(tolist(var.staging_domains)) : "https://${hostname}"]
 }
 
-output "cloudfront_domain_name" {
-  value = try(aws_cloudfront_distribution.w7[0].domain_name, null)
+output "github_role_arn" {
+  description = "GitHub repository variable W7_GITHUB_ROLE_ARN."
+  value       = aws_iam_role.github.arn
 }
 
-output "w7_dns_cname_target" {
-  description = "Tạo CNAME cụ thể cho staging_hostname → giá trị này (ghi đè wildcard luckydraw)."
-  value       = try(aws_cloudfront_distribution.w7[0].domain_name, null)
+output "release_config" {
+  description = "GitHub repository variable W7_RELEASE_CONFIG. Contains identifiers only."
+  value = {
+    region             = var.aws_region
+    repository         = aws_ecr_repository.api.name
+    registry           = split("/", aws_ecr_repository.api.repository_url)[0]
+    cluster            = aws_ecs_cluster.staging.name
+    service            = aws_ecs_service.api.name
+    api_template       = aws_ecs_task_definition.release["api"].arn
+    bootstrap_template = aws_ecs_task_definition.release["bootstrap"].arn
+    network = {
+      awsvpcConfiguration = {
+        subnets        = aws_subnet.tasks[*].id
+        securityGroups = [aws_security_group.tasks.id]
+        assignPublicIp = "ENABLED"
+      }
+    }
+    jira_function = aws_lambda_function.jira.function_name
+    web_bucket    = aws_s3_bucket.frontend.bucket
+    distribution  = aws_cloudfront_distribution.staging.id
+    url           = "https://${aws_cloudfront_distribution.staging.domain_name}"
+  }
 }
 
-output "terraform_state_bucket" {
-  value = aws_s3_bucket.terraform_state.id
-}
-
-output "terraform_lock_table" {
-  value = aws_dynamodb_table.terraform_lock.name
+output "runtime_secret_names" {
+  description = "Populate these three Secrets Manager secrets before enabling CD."
+  value       = { for key, secret in aws_secretsmanager_secret.settings : key => secret.name }
 }

@@ -5,6 +5,8 @@ export type Session = {
   access_token: string
 }
 
+const apiPrefix = import.meta.env.VITE_API_PREFIX ?? ''
+
 const labels: Record<string, string> = {
   report_approval_required: 'The PM must approve this version before sending.',
   report_evidence_incomplete: 'This draft is missing source evidence.',
@@ -24,7 +26,7 @@ export async function api<T>(
     init.body = JSON.stringify(init.json)
     delete init.json
   }
-  const response = await fetch(path, { ...init, headers, cache: 'no-store' })
+  const response = await fetch(`${apiPrefix}${path}`, { ...init, headers, cache: 'no-store' })
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as { detail?: string }
     const detail = typeof payload.detail === 'string' ? payload.detail : ''

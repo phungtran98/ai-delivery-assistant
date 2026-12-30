@@ -1,44 +1,52 @@
-resource "aws_iam_role" "app" {
-  name = "${local.name}-ec2"
+resource "aws_iam_role" "execution" {
+  for_each = toset(["api", "bootstrap"])
+  name     = "${local.name}-${each.key}"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Principal = { Service = "ec2.amazonaws.com" }, Action = "sts:AssumeRole" }]
+    Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
 
-resource "aws_iam_role_policy_attachment" "ssm" {
-  role       = aws_iam_role.app.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-}
-
-resource "aws_iam_role_policy" "runtime" {
-  name = "ReadW7Runtime"
-  role = aws_iam_role.app.id
+resource "aws_iam_role_policy" "execution" {
+  for_each = aws_iam_role.execution
+  name     = "W7TaskExecution"
+  role     = each.value.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = "ecr:GetAuthorizationToken", Resource = "*" },
-      { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"], Resource = aws_ecr_repository.app.arn },
+      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
+      { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"], Resource = aws_ecr_repository.api.arn },
+      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.api.arn}:*" },
       {
-        Effect = "Allow", Action = "ssm:GetParametersByPath", Resource = [
-          "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter${local.parameter_prefix}",
-          "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter${local.parameter_prefix}/*",
-        ]
-      },
-      {
-        # Policy SSM quản lý agent có quyền đọc parameter rộng. Chặn ngoài prefix W7.
-        Effect = "Deny", Action = "ssm:GetParameter*", NotResource = [
-          "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter${local.parameter_prefix}",
-          "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter${local.parameter_prefix}/*",
-        ]
+        Effect = "Allow"
+        Action = ["secretsmanager:GetSecretValue"]
+        Resource = concat(
+          [aws_secretsmanager_secret.settings["app"].arn, aws_secretsmanager_secret.settings["jira"].arn],
+          each.key == "bootstrap" ? [aws_secretsmanager_secret.settings["seed"].arn, aws_db_instance.staging.master_user_secret[0].secret_arn] : [],
+        )
       },
     ]
   })
 }
 
-resource "aws_iam_instance_profile" "app" {
-  name = aws_iam_role.app.name
-  role = aws_iam_role.app.name
+resource "aws_iam_role" "jira" {
+  name = "${local.name}-jira"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole" }]
+  })
+}
+
+resource "aws_iam_role_policy" "jira" {
+  name = "W7MockJira"
+  role = aws_iam_role.jira.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = aws_secretsmanager_secret.settings["jira"].arn },
+      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.jira.arn}:*" },
+    ]
+  })
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -60,57 +68,41 @@ resource "aws_iam_role" "github" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${coalesce(var.github_oidc_repository_claim, var.github_repository)}:ref:refs/heads/${var.deploy_branch}"
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_oidc_repository_claim}:ref:refs/heads/${var.deploy_branch}"
         }
       }
     }]
   })
 }
 
-resource "aws_ssm_document" "release" {
-  name            = "${local.name}-release"
-  document_type   = "Command"
-  document_format = "JSON"
-  # Pipeline chỉ gửi digest hợp lệ cho script đã cài trên EC2.
-  content = jsonencode({
-    schemaVersion = "2.2"
-    description   = "Deploy a verified W7 image digest"
-    parameters = {
-      imageDigest = { type = "String", allowedPattern = "^sha256:[a-f0-9]{64}$" }
-    }
-    mainSteps = [{
-      action = "aws:runShellScript"
-      name   = "DeployImage"
-      inputs = {
-        timeoutSeconds = "600"
-        runCommand     = ["/opt/delivery-w7/release.sh '{{ imageDigest }}'"]
-      }
-    }]
-  })
-}
-
 resource "aws_iam_role_policy" "github" {
-  name = "PushAndDeployW7"
+  name = "W7Release"
   role = aws_iam_role.github.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken", "ssm:GetCommandInvocation"], Resource = "*" },
-      { Effect = "Allow", Action = [
-        "ecr:DescribeImages", "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload",
-        "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage",
-      ], Resource = aws_ecr_repository.app.arn },
-      { Effect = "Allow", Action = "ssm:SendCommand", Resource = [aws_ssm_document.release.arn, aws_instance.app.arn] },
+      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken", "ecs:DescribeTaskDefinition", "ecs:RegisterTaskDefinition"], Resource = "*" },
       {
-        Effect   = "Allow",
-        Action   = ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
-        Resource = [aws_s3_bucket.terraform_state.arn, "${aws_s3_bucket.terraform_state.arn}/*"],
+        Effect = "Allow"
+        Action = [
+          "ecr:DescribeImages", "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage",
+        ]
+        Resource = aws_ecr_repository.api.arn
       },
+      { Effect = "Allow", Action = ["iam:PassRole"], Resource = [for role in aws_iam_role.execution : role.arn], Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } },
+      { Effect = "Allow", Action = ["ecs:DescribeServices", "ecs:UpdateService"], Resource = aws_ecs_service.api.id },
       {
-        Effect   = "Allow",
-        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"],
-        Resource = aws_dynamodb_table.terraform_lock.arn,
+        Effect    = "Allow"
+        Action    = ["ecs:RunTask"]
+        Resource  = "arn:aws:ecs:${var.aws_region}:${var.aws_account_id}:task-definition/${local.name}-bootstrap:*"
+        Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.staging.arn } }
       },
+      { Effect = "Allow", Action = ["ecs:DescribeTasks"], Resource = "arn:aws:ecs:${var.aws_region}:${var.aws_account_id}:task/${aws_ecs_cluster.staging.name}/*" },
+      { Effect = "Allow", Action = ["lambda:UpdateFunctionCode", "lambda:GetFunctionConfiguration"], Resource = aws_lambda_function.jira.arn },
+      { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.frontend.arn },
+      { Effect = "Allow", Action = ["s3:PutObject"], Resource = "${aws_s3_bucket.frontend.arn}/*" },
+      { Effect = "Allow", Action = ["cloudfront:CreateInvalidation"], Resource = aws_cloudfront_distribution.staging.arn },
     ]
   })
 }

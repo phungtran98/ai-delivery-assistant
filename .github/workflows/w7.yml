@@ -1,4 +1,4 @@
-name: 🚀 W7 checks and staging
+name: W7 checks and Fargate staging
 run-name: ${{ github.event.head_commit.message || github.event.pull_request.title || github.sha }}
 
 on:
@@ -12,63 +12,22 @@ permissions:
 
 jobs:
   terraform-check:
-    name: 01 Terraform fmt, validate, optional plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      id-token: write
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: 1.12.1
-      - name: Terraform syntax and configuration
-        run: |
+      - run: |
           terraform fmt -check -recursive infra
           terraform -chdir=infra/staging init -backend=false -input=false
           terraform -chdir=infra/staging validate
-      - name: Explain when live plan runs
-        if: vars.W7_TERRAFORM_PLAN_ENABLED != 'true'
-        run: |
-          cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
-          ### Terraform plan in CI
-          Live `terraform plan` against AWS was **skipped**. This job still ran fmt and validate.
-          To preview drift in Actions, set `W7_TERRAFORM_PLAN_ENABLED=true`, `W7_AWS_ACCOUNT_ID`, `W7_TF_STATE_BUCKET`, `W7_GITHUB_ROLE_ARN`, and `W7_AWS_REGION` after remote state is migrated (see `evidence/w7/W7_TERRAFORM_REMOTE_STATE.md`).
-          Locally: `terraform init -backend-config=backend.hcl` then `plan` with `terraform.tfvars`.
-          EOF
-      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
-        if: vars.W7_TERRAFORM_PLAN_ENABLED == 'true'
-        with:
-          role-to-assume: ${{ vars.W7_GITHUB_ROLE_ARN }}
-          aws-region: ${{ vars.W7_AWS_REGION }}
-      - name: Terraform plan against AWS
-        if: vars.W7_TERRAFORM_PLAN_ENABLED == 'true'
-        env:
-          TF_VAR_aws_account_id: ${{ vars.W7_AWS_ACCOUNT_ID }}
-          TF_STATE_BUCKET: ${{ vars.W7_TF_STATE_BUCKET }}
-          TF_LOCK_TABLE: ${{ vars.W7_TF_LOCK_TABLE }}
-          AWS_REGION: ${{ vars.W7_AWS_REGION }}
-        run: |
-          : "${TF_VAR_aws_account_id:?}" "${TF_STATE_BUCKET:?Set W7_TF_STATE_BUCKET after S3 state migration}"
-          lock_table=${TF_LOCK_TABLE:-delivery-w7-staging-tflock}
-          printf '%s\n' \
-            "bucket=${TF_STATE_BUCKET}" \
-            "key=w7/staging/terraform.tfstate" \
-            "region=${AWS_REGION}" \
-            "dynamodb_table=${lock_table}" \
-            "encrypt=true" > infra/staging/backend.ci.hcl
-          terraform -chdir=infra/staging init -input=false -reconfigure -backend-config=backend.ci.hcl
-          terraform -chdir=infra/staging plan -input=false -no-color -detailed-exitcode \
-            -var="aws_account_id=${TF_VAR_aws_account_id}" \
-            -var="create_github_oidc_provider=false" \
-            || test $? -eq 2
 
   tests-and-security:
-    name: 02 Python tests and SEC-01–10
+    name: Python tests and SEC-01–10
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: terraform-check
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -84,7 +43,9 @@ jobs:
         run: |
           python -m pytest -q -m 'not live_model' --ignore=tests/test_review_runner.py --ignore=tests/test_w3_security.py --ignore=tests/test_w7_security_matrix.py
           node --check app/static/workspace/workspace.js
-          bash -n deploy/bootstrap.sh deploy/release.sh scripts/smoke_w7_container.sh
+          bash -n deploy/release-fargate.sh
+          bash -n scripts/build_w7_mock_jira.sh
+          bash -n scripts/smoke_w7_container.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -92,34 +53,47 @@ jobs:
           path: w7-security.xml
           if-no-files-found: ignore
 
-  docker-arm64-smoke:
-    name: 03 Docker ARM64 build and smoke
+  build:
+    name: ARM64 container smoke and build Mock Jira and frontend
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
-    needs: terraform-check
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: ARM64 image and Compose smoke
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Test container with local dependencies
         run: |
           docker build --platform linux/arm64 -t delivery-w7:ci .
           bash scripts/smoke_w7_container.sh delivery-w7:ci
-      - name: Save the tested image for deployment
+      - name: Package frontend and Mock Jira
+        run: |
+          docker build --platform linux/arm64 --target web --build-arg VITE_API_PREFIX=/api -t delivery-w7:web .
+          container=$(docker create delivery-w7:web)
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker cp "$container:/build/dist" w7-web
+          bash scripts/build_w7_mock_jira.sh "$PWD/mock-jira.zip"
+          python3 scripts/smoke_w7_mock_jira.py mock-jira.zip
+      - name: Save tested release files
         if: ${{ github.ref == 'refs/heads/w7' && github.event_name != 'pull_request' && vars.W7_DEPLOY_ENABLED == 'true' }}
         run: docker save delivery-w7:ci | gzip -1 > w7-image.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ github.ref == 'refs/heads/w7' && github.event_name != 'pull_request' && vars.W7_DEPLOY_ENABLED == 'true' }}
         with:
-          name: w7-tested-arm64-image
-          path: w7-image.tar.gz
+          name: w7-tested-release
+          path: |
+            w7-image.tar.gz
+            w7-web/
+            mock-jira.zip
           retention-days: 1
           if-no-files-found: error
 
   deploy-staging:
-    name: 04 Deploy staging (ECR + SSM release)
+    name: Release tested build to Fargate, Lambda and S3
     if: ${{ github.ref == 'refs/heads/w7' && github.event_name != 'pull_request' && vars.W7_DEPLOY_ENABLED == 'true' }}
-    needs: [terraform-check, tests-and-security, docker-arm64-smoke]
+    needs: [terraform-check, tests-and-security, build]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 35
     concurrency:
       group: delivery-w7-staging
       cancel-in-progress: false
@@ -127,16 +101,17 @@ jobs:
       contents: read
       id-token: write
     env:
-      AWS_REGION: ${{ vars.W7_AWS_REGION }}
-      ECR_REPOSITORY: ${{ vars.W7_ECR_REPOSITORY }}
-      INSTANCE_ID: ${{ vars.W7_INSTANCE_ID }}
-      SSM_DOCUMENT: ${{ vars.W7_SSM_DOCUMENT }}
-      STAGING_URL: ${{ vars.W7_STAGING_URL }}
+      W7_RELEASE_CONFIG: ${{ vars.W7_RELEASE_CONFIG }}
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: w7-tested-arm64-image
-      - name: Ensure AWS CLI is installed
+          name: w7-tested-release
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.W7_GITHUB_ROLE_ARN }}
+          aws-region: ${{ fromJSON(vars.W7_RELEASE_CONFIG).region }}
+      - name: Ensure AWS CLI is available
         run: |
           if ! command -v aws >/dev/null; then
             curl --fail --silent --show-error https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip -o "$RUNNER_TEMP/awscli.zip"
@@ -144,47 +119,4 @@ jobs:
             "$RUNNER_TEMP/aws/install" --install-dir "$RUNNER_TEMP/aws-cli" --bin-dir "$RUNNER_TEMP/aws-bin"
             echo "$RUNNER_TEMP/aws-bin" >> "$GITHUB_PATH"
           fi
-      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
-        with:
-          role-to-assume: ${{ vars.W7_GITHUB_ROLE_ARN }}
-          aws-region: ${{ vars.W7_AWS_REGION }}
-      - name: Publish the immutable commit image and release via SSM
-        shell: bash
-        run: |
-          : "${ECR_REPOSITORY:?}" "${INSTANCE_ID:?}" "${SSM_DOCUMENT:?}"
-          account=$(aws sts get-caller-identity --query Account --output text)
-          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
-          image="$registry/$ECR_REPOSITORY:$GITHUB_SHA"
-          digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" \
-            --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)
-          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
-            docker load --input w7-image.tar.gz
-            docker tag delivery-w7:ci "$image"
-            docker push "$image"
-            digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" \
-              --query 'imageDetails[0].imageDigest' --output text)
-          fi
-          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-          command_id=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name "$SSM_DOCUMENT" \
-            --parameters "imageDigest=$digest" --query Command.CommandId --output text)
-          for i in {1..125}; do
-            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
-              --query Status --output text 2>/dev/null || true)
-            case "$status" in
-              Success)
-                if [[ -n "$STAGING_URL" ]]; then
-                  [[ "$STAGING_URL" == https://* ]]
-                  curl --fail --silent --show-error --retry 6 --retry-delay 5 --max-time 10 "$STAGING_URL/readyz" |
-                    jq -e '.status == "ready"' >/dev/null
-                fi
-                printf 'Commit %s deployed as %s. SSM command %s passed readiness.\n' "$GITHUB_SHA" "$digest" "$command_id" >> "$GITHUB_STEP_SUMMARY"
-                exit 0 ;;
-              Failed|Cancelled|TimedOut|Cancelling)
-                printf 'SSM command %s ended in %s.\n' "$command_id" "$status" >&2
-                exit 1 ;;
-            esac
-            sleep 5
-          done
-          echo "Timed out waiting for SSM command $command_id" >&2
-          exit 1
+      - run: bash deploy/release-fargate.sh

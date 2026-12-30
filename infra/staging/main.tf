@@ -25,14 +25,9 @@ data "aws_availability_zones" "available" {
   }
 }
 
-data "aws_ssm_parameter" "ami" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
-}
-
 locals {
-  name             = "delivery-w7-staging"
-  parameter_prefix = "/delivery/w7"
-  registry         = "${var.aws_account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
+  name = "delivery-w7-fargate"
+  azs  = slice(sort(data.aws_availability_zones.available.names), 0, 2)
 }
 
 resource "aws_vpc" "staging" {
@@ -42,13 +37,7 @@ resource "aws_vpc" "staging" {
   tags                 = { Name = local.name }
 }
 
-resource "aws_subnet" "public" {
-  vpc_id            = aws_vpc.staging.id
-  cidr_block        = "10.79.0.0/26"
-  availability_zone = sort(data.aws_availability_zones.available.names)[0]
-  tags              = { Name = local.name }
-}
-
+# Public routing is only for task egress to ECR, AWS APIs, and the model provider.
 resource "aws_internet_gateway" "staging" {
   vpc_id = aws_vpc.staging.id
 }
@@ -61,103 +50,156 @@ resource "aws_route_table" "public" {
   }
 }
 
+resource "aws_subnet" "tasks" {
+  count             = 2
+  vpc_id            = aws_vpc.staging.id
+  cidr_block        = cidrsubnet(aws_vpc.staging.cidr_block, 2, count.index)
+  availability_zone = local.azs[count.index]
+  tags              = { Name = "${local.name}-tasks-${count.index}" }
+}
+
 resource "aws_route_table_association" "public" {
-  subnet_id      = aws_subnet.public.id
+  count          = 2
+  subnet_id      = aws_subnet.tasks[count.index].id
   route_table_id = aws_route_table.public.id
 }
 
-resource "aws_security_group" "app" {
-  name        = local.name
-  description = "HTTP/S for the configured hostname; SSM for administration."
+# Two private subnets serve the internal ALB and the RDS subnet group.
+resource "aws_subnet" "private" {
+  count             = 2
+  vpc_id            = aws_vpc.staging.id
+  cidr_block        = cidrsubnet(aws_vpc.staging.cidr_block, 2, count.index + 2)
+  availability_zone = local.azs[count.index]
+  tags              = { Name = "${local.name}-private-${count.index}" }
+}
+
+resource "aws_security_group" "alb" {
+  name        = "${local.name}-alb"
+  description = "Internal ALB receives traffic from CloudFront VPC origins"
   vpc_id      = aws_vpc.staging.id
 }
 
-resource "aws_vpc_security_group_ingress_rule" "web" {
-  for_each          = var.staging_hostname == "" && var.staging_public_ipv4 == "" ? toset([]) : toset(["80", "443"])
-  security_group_id = aws_security_group.app.id
-  cidr_ipv4         = "0.0.0.0/0"
-  from_port         = tonumber(each.key)
-  to_port           = tonumber(each.key)
-  ip_protocol       = "tcp"
-  description       = each.key == "443" ? "HTTPS for the staging demo" : "HTTP redirect and ACME validation"
+resource "aws_security_group" "tasks" {
+  name        = "${local.name}-tasks"
+  description = "Fargate API accepts traffic only from the staging ALB"
+  vpc_id      = aws_vpc.staging.id
 }
 
-resource "aws_vpc_security_group_egress_rule" "https" {
-  security_group_id = aws_security_group.app.id
+resource "aws_security_group" "database" {
+  name        = "${local.name}-db"
+  description = "PostgreSQL accepts connections from staging tasks"
+  vpc_id      = aws_vpc.staging.id
+}
+
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  name = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "cloudfront_to_alb" {
+  security_group_id = aws_security_group.alb.id
+  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+}
+
+resource "aws_vpc_security_group_egress_rule" "alb_to_tasks" {
+  security_group_id            = aws_security_group.alb.id
+  referenced_security_group_id = aws_security_group.tasks.id
+  ip_protocol                  = "tcp"
+  from_port                    = 8000
+  to_port                      = 8000
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_to_tasks" {
+  security_group_id            = aws_security_group.tasks.id
+  referenced_security_group_id = aws_security_group.alb.id
+  ip_protocol                  = "tcp"
+  from_port                    = 8000
+  to_port                      = 8000
+}
+
+resource "aws_vpc_security_group_egress_rule" "tasks_https" {
+  security_group_id = aws_security_group.tasks.id
   cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
-  ip_protocol       = "tcp"
-  description       = "AWS services, image registry, and approved model endpoint"
 }
 
-resource "aws_ecr_repository" "app" {
+resource "aws_vpc_security_group_egress_rule" "tasks_to_database" {
+  security_group_id            = aws_security_group.tasks.id
+  referenced_security_group_id = aws_security_group.database.id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
+}
+
+resource "aws_vpc_security_group_ingress_rule" "tasks_to_database" {
+  security_group_id            = aws_security_group.database.id
+  referenced_security_group_id = aws_security_group.tasks.id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
+}
+
+resource "aws_lb" "api" {
+  name               = local.name
+  internal           = true
+  load_balancer_type = "application"
+  security_groups    = [aws_security_group.alb.id]
+  subnets            = aws_subnet.private[*].id
+  idle_timeout       = 110
+}
+
+resource "aws_lb_target_group" "api" {
   name                 = local.name
-  image_tag_mutability = "IMMUTABLE"
-  image_scanning_configuration {
-    scan_on_push = true
+  vpc_id               = aws_vpc.staging.id
+  port                 = 8000
+  protocol             = "HTTP"
+  target_type          = "ip"
+  deregistration_delay = 30
+  health_check {
+    path                = "/readyz"
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+    interval            = 15
+    timeout             = 5
   }
 }
 
-resource "aws_ecr_lifecycle_policy" "app" {
-  repository = aws_ecr_repository.app.name
-  policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      description  = "Retain recent release images for rollback"
-      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 10 }
-      action       = { type = "expire" }
-    }]
-  })
-}
-
-resource "aws_ebs_volume" "data" {
-  availability_zone = aws_subnet.public.availability_zone
-  encrypted         = true
-  size              = var.ebs_data_gib
-  type              = "gp3"
-  tags              = { Name = "${local.name}-data" }
-}
-
-resource "aws_instance" "app" {
-  ami                         = data.aws_ssm_parameter.ami.value
-  instance_type               = var.instance_type
-  subnet_id                   = aws_subnet.public.id
-  vpc_security_group_ids      = [aws_security_group.app.id]
-  associate_public_ip_address = true
-  iam_instance_profile        = aws_iam_instance_profile.app.name
-  user_data_replace_on_change = true
-  credit_specification { cpu_credits = "standard" }
-  metadata_options {
-    http_tokens                 = "required"
-    http_put_response_hop_limit = 1
+resource "aws_lb_listener" "api" {
+  load_balancer_arn = aws_lb.api.arn
+  port              = 80
+  protocol          = "HTTP"
+  default_action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/plain"
+      message_body = "Not found"
+      status_code  = "404"
+    }
   }
-  root_block_device {
-    encrypted   = true
-    volume_type = "gp3"
-    volume_size = 12
-  }
-  # Cloud-init chỉ chứa cấu hình hạ tầng và code bootstrap, không đọc secret vào state.
-  user_data = "#cloud-config\n${yamlencode({
-    write_files = [
-      { path = "/opt/delivery-w7/compose.yml", permissions = "0644", encoding = "b64", content = filebase64("${path.module}/../../compose.staging.yml") },
-      { path = "/opt/delivery-w7/release.sh", permissions = "0755", encoding = "b64", content = filebase64("${path.module}/../../deploy/release.sh") },
-      { path = "/opt/delivery-w7/bootstrap.sh", permissions = "0755", encoding = "b64", content = filebase64("${path.module}/../../deploy/bootstrap.sh") },
-      { path = "/opt/delivery-w7/host.env", permissions = "0600", content = join("\n", [
-        "AWS_REGION=${var.aws_region}",
-        "REGISTRY=${local.registry}",
-        "REPOSITORY=${aws_ecr_repository.app.name}",
-        "PARAMETER_PREFIX=${local.parameter_prefix}",
-        "VOLUME_SERIAL=${replace(aws_ebs_volume.data.id, "-", "")}",
-      ]) },
-    ]
-    runcmd = [["/opt/delivery-w7/bootstrap.sh"]]
-  })}"
-  tags = { Name = local.name }
 }
 
-resource "aws_volume_attachment" "data" {
-  device_name = "/dev/sdf"
-  volume_id   = aws_ebs_volume.data.id
-  instance_id = aws_instance.app.id
+# Keep the application's existing API paths available below /api on CloudFront.
+resource "aws_lb_listener_rule" "api" {
+  listener_arn = aws_lb_listener.api.arn
+  priority     = 10
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.api.arn
+  }
+  condition {
+    path_pattern { values = ["/api/*"] }
+  }
+  transform {
+    type = "url-rewrite"
+    url_rewrite_config {
+      rewrite {
+        regex   = "^/api(/.*)$"
+        replace = "$1"
+      }
+    }
+  }
 }

@@ -1,16 +1,12 @@
 aws_region     = "ap-southeast-1"
 aws_account_id = "000000000000"
 
-# Claim định danh repo hiện tại. Nếu đổi GitHub repo, cập nhật cả owner ID và repository ID.
+# Match the exact GitHub OIDC subject for this repository.
 github_oidc_repository_claim = "phungtran98@58502837/ai-delivery-assistant@1452863869"
 
-# Phase đầu kiểm tra qua SSM; bật hostname sau khi xác nhận chuyển DNS.
-staging_hostname = ""
-staging_edge     = ""
-# Hướng A — CloudFront riêng (không dùng distribution luckydraw EBB9K1GWCXW21):
-# staging_hostname = "ai-delivery-assistant.tigerz2h.click"
-# staging_edge = "cloudfront"
-# cloudfront_acm_certificate_arn = "arn:aws:acm:us-east-1:632348106088:certificate/b0d54257-a874-47c1-8789-6ed47a555d1c"
-# Sau apply: CNAME staging_hostname → output w7_dns_cname_target; SSM STAGING_EDGE=cloudfront.
+# This W7 account had no GitHub OIDC provider. Set false when reusing an existing provider.
 create_github_oidc_provider = true
-instance_type               = "t4g.small"
+
+# Optional: one issued ACM certificate in us-east-1 must cover every alias.
+# staging_domains         = ["ai.example.com", "demo.example.net"]
+# staging_certificate_arn = "arn:aws:acm:us-east-1:000000000000:certificate/01234567-89ab-cdef-0123-456789abcdef"
