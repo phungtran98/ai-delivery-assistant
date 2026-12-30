@@ -42,7 +42,7 @@ export function AppShell() {
           </button>
         ))}
       </nav>
-      <main>
+      <main className={tab === 'reports' ? 'reports-main' : undefined}>
         {tab === 'ask' ? <AskPage /> : null}
         {tab === 'sprint' ? <SprintPage /> : null}
         {tab === 'reports' ? <ReportsPage /> : null}
