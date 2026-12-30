@@ -16,7 +16,7 @@ def _bot_data_uri() -> str:
 
 def render_header(*, subtitle: str = "W5 Agent Playground · JiraSprintAnalyst") -> None:
     mode = st.session_state.get("execution_mode", "Mock")
-    label, kind = status_label(mode)
+    label, kind = ("Signed in", "ok") if st.session_state.get("delivery_token") else status_label(mode)
     badge_class = {
         "ok": "ja-badge",
         "warn": "ja-badge ja-badge-warn",

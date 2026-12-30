@@ -90,16 +90,17 @@ def _execute_queued_prompt(prompt: str) -> None:
     mode = st.session_state.execution_mode
     allowed = st.session_state.allowed_project
     scenario_id = _scenario_id_for_ui(mode)
+    token = st.session_state.get("delivery_token")
     demo = st.session_state.get("demo_scenario")
     set_force_transport_error(demo == "API Failure")
     try:
         if mode == "Live":
-            result = run_live(prompt, allowed_project=allowed, scenario_id=scenario_id)
+            result = run_live(prompt, allowed_project=allowed, scenario_id=scenario_id, token=token)
         else:
             result = run_mock(prompt, allowed_project=allowed, scenario_id=scenario_id)
     except Exception as e:
-        tip = _error_tip(mode, e)
-        safe = user_facing_tool_error(e)
+        tip = "" if token else _error_tip(mode, e)
+        safe = "The sprint analysis request failed. Check the API and try again." if token else user_facing_tool_error(e)
         st.session_state.messages.append(
             {"role": "assistant", "content": f"**Error ({mode} Mode):** {safe}\n\n{tip}"}
         )

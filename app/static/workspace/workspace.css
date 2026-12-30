@@ -1,0 +1,35 @@
+:root {
+  color: #172e2a;
+  background: #f1f4ee;
+  font-family: system-ui, sans-serif;
+  line-height: 1.55;
+  --green: #124b3b;
+  --line: #cdd9cf;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem max(1rem, calc((100% - 66rem) / 2)); background: #102d25; color: #fff; }
+h1 { margin: 0; font-size: 1.25rem; letter-spacing: -.02em; }
+main { max-width: 68rem; margin: 2rem auto; padding: 0 1rem; }
+nav, .fields { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
+.panel { border: 1px solid var(--line); padding: clamp(1rem, 4vw, 2rem); background: #fff; border-radius: 1rem; }
+#gate { max-width: 34rem; }
+.hint { margin: 0 0 1rem; font-weight: 500; color: #3d534a; font-size: .95rem; }
+.field-error { margin: 0; color: #8c3025; font-weight: 600; }
+h2 { margin: 0 0 1rem; font-size: clamp(1.4rem, 4vw, 2rem); letter-spacing: -.035em; }
+form { display: grid; justify-items: start; gap: 1rem; margin-bottom: 1.2rem; }
+label { display: grid; gap: .35rem; width: 100%; font-weight: 600; }
+.fields label { width: auto; }
+input, select, textarea, button { font: inherit; }
+input, select, textarea { border: 1px solid #82998c; border-radius: .4rem; padding: .6rem; color: inherit; background: #fff; min-width: 0; }
+textarea { min-height: 7rem; resize: vertical; }
+button { border: 1px solid var(--green); background: var(--green); color: #fff; border-radius: .4rem; padding: .6rem .9rem; cursor: pointer; }
+button[aria-pressed="false"], #sign-out { background: #fff; color: var(--green); }
+button:disabled { opacity: .6; cursor: wait; }
+:focus-visible { outline: 3px solid #b14605; outline-offset: 3px; }
+.output { white-space: pre-wrap; overflow-wrap: anywhere; }
+.output pre { white-space: pre-wrap; font: inherit; }
+.output details { margin-top: .75rem; padding: .6rem; background: #f1f4ee; border-radius: .4rem; }
+#notice { border-left: .25rem solid var(--green); padding: .65rem .9rem; background: #e8f2e9; }
+#notice[data-error="true"] { border-color: #8c3025; background: #fff1ed; }

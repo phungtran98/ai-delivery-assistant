@@ -1,11 +1,9 @@
 import json
-import logging
 import os
 from openai import OpenAI, APITimeoutError, RateLimitError
 from pydantic import ValidationError
 from app.schemas import ReportSections, Summary
-
-logger = logging.getLogger(__name__)
+from app.telemetry import model_usage
 
 
 class LLMError(Exception):
@@ -158,7 +156,7 @@ def generate_rag_answer(system_prompt: str, user_prompt: str) -> dict:
     """
     api_key = os.environ["OPENAI_API_KEY"]
     base_url = os.environ["OPENAI_BASE_URL"]
-    model = os.environ.get("W4_MODEL", os.environ.get("W2_MODEL"))
+    model = os.environ.get("W4_MODEL") or os.environ.get("W2_MODEL") or os.environ.get("OPENAI_MODEL")
 
     client = OpenAI(
         api_key=api_key,
@@ -184,6 +182,7 @@ def generate_rag_answer(system_prompt: str, user_prompt: str) -> dict:
     except Exception:
         raise LLMError("upstream")
 
+    model_usage(response, operation="rag_answer", model=model)
     try:
         content = response.choices[0].message.content
         result = json.loads(content)
@@ -195,7 +194,7 @@ def generate_rag_answer(system_prompt: str, user_prompt: str) -> dict:
             raise LLMError("bad_output")
 
         return result
-    except (json.JSONDecodeError, KeyError, TypeError):
+    except (json.JSONDecodeError, KeyError, TypeError, IndexError):
         raise LLMError("bad_output")
 
 
@@ -225,10 +224,9 @@ def generate_report_sections(system_prompt: str, evidence_json: str) -> ReportSe
     except Exception as exc:
         raise LLMError("upstream") from exc
 
+    model_usage(response, operation="weekly_report", model=model)
     try:
         content = response.choices[0].message.content
-        if os.environ.get("W6_LOG_LLM_PAYLOAD") == "1":
-            logger.info("step=llm_response payload=%s", json.dumps(content, ensure_ascii=False))
         return ReportSections.model_validate_json(content or "")
     except (ValidationError, IndexError) as exc:
         raise LLMError("bad_output") from exc

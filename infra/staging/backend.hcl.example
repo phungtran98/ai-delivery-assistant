@@ -1,0 +1,6 @@
+# The backend bucket lives outside the workload and survives workload teardown.
+bucket       = "delivery-w7-fargate-tfstate-000000000000"
+key          = "w7/fargate/terraform.tfstate"
+region       = "ap-southeast-1"
+encrypt      = true
+use_lockfile = true

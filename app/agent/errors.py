@@ -14,7 +14,15 @@ _STATUS_MSG = {
 }
 
 
+class JiraRequestError(Exception):
+    def __init__(self, status_code: int):
+        super().__init__(_STATUS_MSG[status_code])
+        self.status_code = status_code
+
+
 def http_status_from_exc(error: BaseException) -> int | None:
+    if isinstance(error, JiraRequestError):
+        return error.status_code
     response = getattr(error, "response", None)
     return getattr(response, "status_code", None)
 

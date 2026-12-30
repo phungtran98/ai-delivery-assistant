@@ -9,7 +9,7 @@ This kit provides **real synthetic fixtures and reusable local tools**; it inten
 3. `pip install -r requirements.txt`.
 4. `python scripts/smoke_test.py` — expected output ends with **PASS**.
 5. `pytest -q tests/test_mock_jira.py` — expected **3 passed**.
-6. `uvicorn app.mock_jira:app --reload --port 8001`; visit `http://127.0.0.1:8001/docs`.
+6. `DELIVERY_MODE=local uvicorn app.mock_jira:app --reload --port 8001`; visit `http://127.0.0.1:8001/docs`.
 7. Example read-only call: `curl -H 'X-Allowed-Project: ALPHA' http://127.0.0.1:8001/projects/ALPHA/sprints/12/issues`.
 8. For W3, run `docker compose up -d db` and use pgvector. Your implementation should add the ingestion pipeline.
 
@@ -28,7 +28,7 @@ Provider: OpenAI. W1 model: `OPENAI_MODEL` (ví dụ `gpt-4.1`). W2 model: `W2_M
 
 Chạy API + demo (từ thư mục gốc repo):
 ```bash
-env $(grep -E "^(OPENAI_API_KEY|OPENAI_BASE_URL|W2_MODEL)=" .env | xargs) .venv/bin/uvicorn app.main:app --port 8000
+DELIVERY_MODE=local .venv/bin/uvicorn app.main:app --env-file .env --port 8000
 ```
 - OpenAPI: `http://127.0.0.1:8000/docs`
 - Demo UI: `http://127.0.0.1:8000/demo`
@@ -83,16 +83,19 @@ docker exec -i ai-delivery-assistant-db-1 psql -U training -d aibootcamp -c \
 
 **Run API:**
 ```bash
-uvicorn app.main:app --reload --port 8000
+DELIVERY_MODE=local uvicorn app.main:app --env-file .env --reload --port 8000
 # OpenAPI docs: http://127.0.0.1:8000/docs
 ```
 
 **Test search:**
 ```bash
+python -m app.report_auth
+ALPHA_ACCESS_TOKEN=$(python -c 'from dotenv import load_dotenv; from app.report_auth import ReportActor, demo_token; load_dotenv(".env"); print(demo_token(ReportActor("ALPHA", "member")))')
+
 # Search trong project ALPHA
 curl -X POST http://127.0.0.1:8000/search \
   -H 'Content-Type: application/json' \
-  -H 'X-Allowed-Project: ALPHA' \
+  -H "Authorization: Bearer $ALPHA_ACCESS_TOKEN" \
   -d '{
     "question": "What is the UAT date for Project Alpha?",
     "project_id": "ALPHA",
@@ -160,6 +163,7 @@ changing the embedding model.
 
 ### W6 report drafts
 
+For the local W3–W6 exercises, set `DELIVERY_MODE=local` in the ignored `.env`.
 Run `python -m app.report_auth` and `python app/rag/init_db.py`, then
 start the API with `uvicorn app.main:app --env-file .env --port 8000`.
 All **Reports** endpoints use a local demo Bearer token. In Swagger at
@@ -196,7 +200,7 @@ The response includes the stored `evidence` and `updated_at`. New drafts start w
 `updated_at` equal to `created_at`.
 
 To generate a draft from project data, start Mock Jira with
-`uvicorn app.mock_jira:app --port 8001` and call `POST /reports/generate` in **Reports**.
+`uvicorn app.mock_jira:app --env-file .env --port 8001` and call `POST /reports/generate` in **Reports**.
 For the example below, authorize using the BETA demo member identity.
 
 ```json
@@ -233,6 +237,28 @@ The conflict case supplies its own two source snippets. Use `--output-dir` to ke
 the recorded evidence while checking a new run. See the [W6 evaluation](evidence/w6/W6_EVAL.md)
 and [demo walkthrough](evidence/w6/w6_walkthrough.md).
 
+### W7 authenticated MVP
+
+Open the [W7 staging UI](https://ai-delivery-asistant.tigerz2h.click/) and sign in with the demo Member or PM account for the same project. CloudFront serves the React/Vite UI from private S3. The UI uses the same-origin `/api/*` routes and sends the access token from the current session. Staging users and issued access token hashes are stored in PostgreSQL.
+
+Use **Knowledge Q&A** or **Sprint analysis** to explore the project, or open **Weekly reports**. Generate a draft as Member, submit it, then sign in as PM to approve it and record a simulated send. The Jira mock uses read-only sample data.
+
+For a new staging stack, follow the [deployment runbook](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md#2-cấu-hình-secrets-manager) to seed demo users and give FastAPI and Mock Jira the same `W7_JIRA_SERVICE_TOKEN`. `W7_ACCOUNTS_JSON` supports provisioned bearer tokens for API clients. A password-based UI deployment can set it to the string `[]`. Store credentials in Secrets Manager and share demo account details through a private channel.
+
+Use the response header `X-Request-ID` to find the request in CloudWatch and correlate it with the report run or Jira calls. To estimate model spend, set `LLM_INPUT_USD_PER_1M`, `LLM_OUTPUT_USD_PER_1M` and `EMBEDDING_USD_PER_1M` for the deployed models. Jira reads use up to two attempts for transient errors. See the [W7 acceptance checklist](evidence/w7/W7_CHECKLIST.md) and [staging evidence](evidence/w7/W7_STAGING_EVIDENCE.md).
+
+#### W7 container and ECS Fargate release
+
+```bash
+docker build -t delivery-w7:local .
+bash scripts/smoke_w7_container.sh delivery-w7:local
+python -m pytest -q tests/test_w7_security_matrix.py
+```
+
+For staging, CloudFront serves the Vite frontend from private S3 and routes `/api/*` through an internal ALB to FastAPI on ECS Fargate. RDS runs PostgreSQL and pgvector. The read-only mock Jira runs on Lambda behind HTTP API Gateway. See the [deployment checklist](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md), [Terraform state setup](evidence/w7/W7_TERRAFORM_REMOTE_STATE.md), and [Singapore cost estimate](evidence/w7/W7_FARGATE_COST.md).
+
+Open a pull request into `w7` to run CI, or push a `w7-v*` tag to build, test and deploy a release. To restore a successful release, run **W7 rollback staging** from the default branch and provide its `release_tag`. The workflow reuses its ECR image and archived Lambda and frontend artifacts. See the [release and rollback runbook](evidence/w7/W7_DEPLOY_STEP_BY_STEP.md#3-phát-hành-và-rollback-qua-github-actions) for environment setup, database checks and verification.
+
 ### Resource map
 - `data/documents/`: 15 synthetic documents plus manifest (5 requirements, 5 technical, 5 PM)
 - `data/jira/issues.json`: 30 sample issue records for Projects ALPHA/BETA/GAMMA
@@ -244,7 +270,7 @@ and [demo walkthrough](evidence/w6/w6_walkthrough.md).
 
 ## Safety and limitations
 - **TRAINING FIXTURES ONLY.** Do not copy real customer data into model APIs without written approval.
-- Mock authorization via `X-Allowed-Project` is **not suitable for production**. Replace with identity, authentication and server-side authorization in W7.
+- `X-Allowed-Project` is used by the internal mock Jira service. Requests to the Delivery API use Bearer authentication and backend project authorization.
 - LLM responses are nondeterministic; test using consistent model configuration, recorded prompt versions and human-reviewed evaluations.
 - Hidden mentor assessment fixtures must remain **separate from this member-facing kit**.
 - The `requirements.txt` pins broad compatible release families; AI Lead should lock tested versions before program rollout.

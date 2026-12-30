@@ -1,0 +1,12 @@
+aws_region     = "ap-southeast-1"
+aws_account_id = "000000000000"
+
+# Match the exact GitHub OIDC subject for this repository.
+github_oidc_repository_claim = "phungtran98@58502837/ai-delivery-assistant@1452863869"
+
+# This W7 account had no GitHub OIDC provider. Set false when reusing an existing provider.
+create_github_oidc_provider = true
+
+# Optional: one issued ACM certificate in us-east-1 must cover every alias.
+# staging_domains         = ["ai.example.com", "demo.example.net"]
+# staging_certificate_arn = "arn:aws:acm:us-east-1:000000000000:certificate/01234567-89ab-cdef-0123-456789abcdef"

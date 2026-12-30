@@ -1,0 +1,13 @@
+**
+!requirements-runtime.txt
+!app/
+!app/**
+!data/
+!data/**
+!web/
+!web/**
+web/node_modules/
+web/dist/
+**/__pycache__
+**/*.pyc
+app/ui/

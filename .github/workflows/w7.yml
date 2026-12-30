@@ -1,0 +1,139 @@
+name: W7 CI and staging deploy
+run-name: ${{ github.ref_type == 'tag' && 'Release staging' || github.event.pull_request.title }}
+
+on:
+  pull_request:
+    branches: [w7]
+  push:
+    tags: ['w7-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-check:
+    name: Validate Terraform configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.12.1
+      - name: Check Terraform format and validate staging
+        run: |
+          terraform fmt -check -recursive infra
+          terraform -chdir=infra/staging init -backend=false -input=false
+          terraform -chdir=infra/staging validate
+
+  tests-and-security:
+    name: Run offline Python tests and SEC-01–10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Validate synthetic fixtures
+        run: python scripts/smoke_test.py
+      - name: Run each W7 security case with result and duration
+        run: python -m pytest -vv -ra --durations=0 --junitxml=w7-security.xml tests/test_w7_security_matrix.py
+      - name: Run offline regression and syntax checks
+        run: |
+          python -m pytest -q -m 'not live_model' --ignore=tests/test_review_runner.py --ignore=tests/test_w3_security.py --ignore=tests/test_w7_security_matrix.py
+          node --check app/static/workspace/workspace.js
+          bash -n deploy/release-fargate.sh
+          bash -n scripts/build_w7_mock_jira.sh
+          bash -n scripts/smoke_w7_container.sh
+      - name: Upload W7 security test results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: w7-security-results
+          path: w7-security.xml
+          if-no-files-found: ignore
+
+  build:
+    name: Build and smoke ARM64 release artifacts
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Build and smoke ARM64 API container
+        run: |
+          docker build --platform linux/arm64 -t delivery-w7:ci .
+          bash scripts/smoke_w7_container.sh delivery-w7:ci
+      - name: Package frontend and Mock Jira Lambda
+        run: |
+          docker build --platform linux/arm64 --target web --build-arg VITE_API_PREFIX=/api -t delivery-w7:web .
+          container=$(docker create delivery-w7:web)
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker cp "$container:/build/dist" w7-web
+          bash scripts/build_w7_mock_jira.sh "$PWD/mock-jira.zip"
+          python3 scripts/smoke_w7_mock_jira.py mock-jira.zip
+      - name: Save tested image for staging release
+        if: ${{ github.event_name == 'push' && github.ref_type == 'tag' && vars.W7_DEPLOY_ENABLED == 'true' }}
+        run: docker save delivery-w7:ci | gzip -1 > w7-image.tar.gz
+      - name: Upload tested staging release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ github.event_name == 'push' && github.ref_type == 'tag' && vars.W7_DEPLOY_ENABLED == 'true' }}
+        with:
+          name: w7-tested-release
+          path: |
+            w7-image.tar.gz
+            w7-web/
+            mock-jira.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy-staging:
+    name: Deploy tested release to staging
+    if: ${{ github.event_name == 'push' && github.ref_type == 'tag' && vars.W7_DEPLOY_ENABLED == 'true' }}
+    needs: [terraform-check, tests-and-security, build]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    environment: w7-staging
+    concurrency:
+      group: delivery-w7-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      W7_RELEASE_CONFIG: ${{ vars.W7_RELEASE_CONFIG }}
+      W7_RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release tag and source branch
+        run: |
+          [[ "$W7_RELEASE_TAG" =~ ^w7-v[0-9]+([.][0-9]+){0,2}$ ]]
+          git merge-base --is-ancestor HEAD refs/remotes/origin/w7
+      - name: Download tested release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: w7-tested-release
+      - name: Assume staging deployment role
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.W7_GITHUB_ROLE_ARN }}
+          aws-region: ${{ fromJSON(vars.W7_RELEASE_CONFIG).region }}
+      - name: Ensure AWS CLI is available
+        run: |
+          if ! command -v aws >/dev/null; then
+            curl --fail --silent --show-error https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip -o "$RUNNER_TEMP/awscli.zip"
+            unzip -q "$RUNNER_TEMP/awscli.zip" -d "$RUNNER_TEMP"
+            "$RUNNER_TEMP/aws/install" --install-dir "$RUNNER_TEMP/aws-cli" --bin-dir "$RUNNER_TEMP/aws-bin"
+            echo "$RUNNER_TEMP/aws-bin" >> "$GITHUB_PATH"
+          fi
+      - name: Release and verify Fargate, Lambda and frontend
+        run: bash deploy/release-fargate.sh release

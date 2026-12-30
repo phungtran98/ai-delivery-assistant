@@ -26,7 +26,7 @@
 - Báo cáo đã lưu giữ evidence snapshot; ingest doc mới không đụng v1 cho đến khi member regenerate.
 - Pipeline trace đọc `logs/ask.log` local (không phải log tập trung production).
 
-**Demo link** · Chờ đính kèm bản ghi.
+**Demo link** · Trang tổng hợp mentor (1 cột, scroll): [w6_mentor_demo_page.html](w6_mentor_demo_page.html) · Xem trên trình duyệt sau khi merge: [HTML preview (nhánh w6)](https://htmlpreview.github.io/?https://raw.githubusercontent.com/phungtran98/ai-delivery-assistant/w6/evidence/w6/w6_mentor_demo_page.html). Live app: Streamlit `http://127.0.0.1:8501` (tab Weekly report). Video ghi màn hình: chờ đính kèm.
 
 **PR link** · Điền khi mở PR.
 

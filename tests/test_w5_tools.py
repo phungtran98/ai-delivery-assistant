@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app.mock_jira import app
 from app.agent import context, tools
+from app.agent.errors import JiraRequestError
 
 
 @pytest.fixture()
@@ -37,25 +38,25 @@ def test_get_issue_details_ok(jira_client):
 def test_header_from_context_not_question(jira_client):
     """User ALPHA gọi project BETA → 403."""
     context.set_allowed_project("ALPHA")
-    with pytest.raises(Exception) as ei:
+    with pytest.raises(JiraRequestError) as ei:
         tools.get_sprint_issues("BETA", 12)
-    assert ei.value.response.status_code == 403
+    assert ei.value.status_code == 403
 
 
 def test_get_project_info_forbidden_other_project(jira_client):
     """User ALPHA gọi get_project_info(BETA) → 403."""
     context.set_allowed_project("ALPHA")
-    with pytest.raises(Exception) as ei:
+    with pytest.raises(JiraRequestError) as ei:
         tools.get_project_info("BETA")
-    assert ei.value.response.status_code == 403
+    assert ei.value.status_code == 403
 
 
 def test_get_issue_details_forbidden_other_project(jira_client):
     """User ALPHA gọi get_issue_details(BETA-*) → 403."""
     context.set_allowed_project("ALPHA")
-    with pytest.raises(Exception) as ei:
+    with pytest.raises(JiraRequestError) as ei:
         tools.get_issue_details("BETA-106")
-    assert ei.value.response.status_code == 403
+    assert ei.value.status_code == 403
 
 
 def test_force_transport_error_raises_connect_error(jira_client):

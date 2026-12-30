@@ -6,3 +6,17 @@ __pycache__/
 .DS_Store
 note.txt
 logs/
+web/node_modules/
+web/dist/
+app/static/spa/
+*.tfstate
+*.tfstate.*
+infra/staging/backend.hcl
+infra/staging/backend.ci.hcl
+*.tfplan
+.terraform/
+*.auto.tfvars
+*.auto.tfvars.json
+terraform.tfvars
+terraform.tfvars.json
+/infra/staging/mock-jira.zip

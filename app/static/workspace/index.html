@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delivery Assistant</title>
+  <link rel="stylesheet" href="/workspace-assets/workspace.css">
+  <script src="/workspace-assets/workspace.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Delivery Assistant</h1>
+    <div id="identity" hidden><span id="account"></span> <button id="sign-out" type="button">Sign out</button></div>
+  </header>
+  <main>
+    <p id="notice" role="status" aria-live="polite" hidden></p>
+    <section id="gate" class="panel">
+      <h2>Sign in</h2>
+      <p class="hint">Use the username and password issued for your project account. After sign-in, the app keeps a session token in memory only (not in local storage).</p>
+      <form id="sign-in" novalidate>
+        <label>Username
+          <input id="username" name="username" type="text" required autocomplete="username"
+                 minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+"
+                 placeholder="e.g. phung">
+        </label>
+        <label>Password
+          <input id="password" name="password" type="password" required autocomplete="current-password"
+                 minlength="8" maxlength="128" placeholder="Your account password">
+        </label>
+        <p id="sign-in-error" class="field-error" role="alert" hidden></p>
+        <button>Sign in</button>
+      </form>
+    </section>
+    <div id="workspace" hidden>
+      <nav aria-label="Project tools">
+        <button data-view="knowledge" aria-pressed="true">Knowledge Q&amp;A</button>
+        <button data-view="sprint" aria-pressed="false">Sprint analysis</button>
+        <button data-view="reports" aria-pressed="false">Weekly reports</button>
+      </nav>
+      <section class="panel" id="knowledge">
+        <h2>Ask about your project</h2>
+        <form id="ask">
+          <label>Question <textarea name="question" minlength="10" maxlength="500" required placeholder="What is the UAT sign-off date?"></textarea></label>
+          <button>Find answer</button>
+        </form>
+        <div id="answer" class="output" aria-live="polite"></div>
+      </section>
+      <section class="panel" id="sprint" hidden>
+        <h2>Analyze sprint health</h2>
+        <form id="analyze">
+          <label>Question <textarea name="question" maxlength="1000" required placeholder="Which issues are blocked in sprint 12?"></textarea></label>
+          <button>Analyze sprint</button>
+        </form>
+        <div id="analysis" class="output" aria-live="polite"></div>
+      </section>
+      <section class="panel" id="reports" hidden>
+        <h2>Weekly reports</h2>
+        <form id="generate" hidden>
+          <div class="fields">
+            <label>Sprint <input name="sprint_id" type="number" min="1" value="12" required></label>
+            <label>Period start <input name="period_start" type="date" required></label>
+            <label>Period end <input name="period_end" type="date" required></label>
+          </div>
+          <button>Generate draft</button>
+        </form>
+        <div class="fields"><label>Saved report <select id="report-list"></select></label>
+          <button id="refresh-reports" type="button">Refresh</button></div>
+        <article id="report" class="output" hidden>
+          <h3 id="report-title"></h3>
+          <p id="report-state"></p>
+          <div id="report-actions" class="fields"></div>
+          <pre id="report-content"></pre>
+          <details><summary>Review history</summary><ul id="report-events"></ul></details>
+        </article>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

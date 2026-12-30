@@ -1,0 +1,71 @@
+# Mỗi container chỉ nhận những biến runtime của chính service đó.
+x-model: &model
+  OPENAI_API_KEY: ${OPENAI_API_KEY:?Supply the model credential in the runtime environment}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL:?Supply the approved model endpoint}
+  OPENAI_MODEL: ${OPENAI_MODEL:?Select the approved model}
+  W4_MODEL: ${W4_MODEL:-}
+  W6_MODEL: ${W6_MODEL:-}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+  EMBEDDING_USD_PER_1M: ${EMBEDDING_USD_PER_1M:-}
+  LLM_INPUT_USD_PER_1M: ${LLM_INPUT_USD_PER_1M:-}
+  LLM_OUTPUT_USD_PER_1M: ${LLM_OUTPUT_USD_PER_1M:-}
+x-logs: &bounded-logs
+  driver: local
+  options:
+    max-size: "5m"
+    max-file: "2"
+services:
+  api:
+    image: ${APP_IMAGE:?Set the app image tag or digest}
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *model
+      DELIVERY_MODE: staging
+      DATABASE_URL: ${DATABASE_URL:?Set the PostgreSQL connection URL}
+      MOCK_JIRA_URL: http://jira:8001
+      W7_ACCOUNTS_JSON: ${W7_ACCOUNTS_JSON:?Configure W7 accounts}
+      W7_JIRA_SERVICE_TOKEN: ${W7_JIRA_SERVICE_TOKEN:?Configure the private Jira service token}
+    # Publish locally for the container smoke test.
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      db: {condition: service_healthy}
+      jira: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *bounded-logs
+  jira:
+    image: ${APP_IMAGE:?Set the app image tag or digest}
+    command: ["uvicorn", "app.mock_jira:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+    init: true
+    restart: unless-stopped
+    environment:
+      DELIVERY_MODE: staging
+      W7_JIRA_SERVICE_TOKEN: ${W7_JIRA_SERVICE_TOKEN:?Configure the private Jira service token}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8001/projects/ALPHA', headers={'Authorization': 'Bearer '+os.environ['W7_JIRA_SERVICE_TOKEN'], 'X-Allowed-Project': 'ALPHA'}), timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *bounded-logs
+  db:
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: delivery
+      POSTGRES_DB: delivery
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure the staging DB password}
+    volumes:
+      - "${POSTGRES_STORAGE:-pgdata}:/var/lib/postgresql/data"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "delivery", "-d", "delivery"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging: *bounded-logs
+volumes:
+  pgdata:
