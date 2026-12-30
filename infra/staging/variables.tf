@@ -75,6 +75,30 @@ variable "staging_public_ipv4" {
   }
 }
 
+variable "staging_edge" {
+  type        = string
+  description = "TLS công khai: ec2 (Caddy LE trên EC2) hoặc cloudfront (distribution riêng, origin HTTP :80). Để trống nếu không dùng hostname."
+  default     = ""
+  validation {
+    condition     = contains(["", "ec2", "cloudfront"], var.staging_edge)
+    error_message = "Use staging_edge ec2, cloudfront, or leave empty."
+  }
+  validation {
+    condition     = var.staging_edge == "" || var.staging_hostname != ""
+    error_message = "Set staging_hostname when staging_edge is ec2 or cloudfront."
+  }
+  validation {
+    condition     = var.staging_edge != "cloudfront" || var.staging_public_ipv4 == ""
+    error_message = "Use either cloudfront+hostname or staging_public_ipv4, not both."
+  }
+}
+
+variable "cloudfront_acm_certificate_arn" {
+  type        = string
+  description = "ACM certificate ARN in us-east-1 (wildcard hoặc FQDN staging). Bắt buộc khi staging_edge=cloudfront."
+  default     = ""
+}
+
 variable "ebs_data_gib" {
   type        = number
   description = "Dung lượng volume gp3 riêng cho PostgreSQL."

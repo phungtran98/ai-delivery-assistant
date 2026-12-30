@@ -28,6 +28,19 @@ output "public_ip_proxy_ssm_document" {
   value = try(aws_ssm_document.public_ip_proxy[0].name, null)
 }
 
+output "cloudfront_distribution_id" {
+  value = try(aws_cloudfront_distribution.w7[0].id, null)
+}
+
+output "cloudfront_domain_name" {
+  value = try(aws_cloudfront_distribution.w7[0].domain_name, null)
+}
+
+output "w7_dns_cname_target" {
+  description = "Tạo CNAME cụ thể cho staging_hostname → giá trị này (ghi đè wildcard luckydraw)."
+  value       = try(aws_cloudfront_distribution.w7[0].domain_name, null)
+}
+
 output "terraform_state_bucket" {
   value = aws_s3_bucket.terraform_state.id
 }

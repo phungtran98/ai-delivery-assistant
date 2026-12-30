@@ -20,17 +20,22 @@ import json, re, sys
 from urllib.parse import quote
 values = {p["Name"].rsplit("/", 1)[-1]: p["Value"] for p in json.load(sys.stdin)["Parameters"]}
 required = ("OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_BASE_URL", "POSTGRES_PASSWORD", "W7_ACCOUNTS_JSON", "W7_JIRA_SERVICE_TOKEN")
-optional = ("W4_MODEL", "W6_MODEL", "EMBEDDING_MODEL", "LLM_INPUT_USD_PER_1M", "LLM_OUTPUT_USD_PER_1M", "EMBEDDING_USD_PER_1M")
+optional = ("W4_MODEL", "W6_MODEL", "EMBEDDING_MODEL", "LLM_INPUT_USD_PER_1M", "LLM_OUTPUT_USD_PER_1M", "EMBEDDING_USD_PER_1M", "STAGING_EDGE")
 for key in required:
     if not values.get(key):
         sys.exit("Missing runtime parameter: " + key)
 if not values["OPENAI_BASE_URL"].startswith("https://"):
     sys.exit("The staging model endpoint must use HTTPS")
 hostname = values.get("STAGING_HOSTNAME", "")
+edge = values.get("STAGING_EDGE", "")
 if hostname and not re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,63}", hostname):
     sys.exit("Invalid public staging hostname")
+if edge and edge not in ("ec2", "cloudfront"):
+    sys.exit("Invalid STAGING_EDGE")
+if edge == "cloudfront" and not hostname:
+    sys.exit("STAGING_EDGE=cloudfront requires STAGING_HOSTNAME")
 values["DATABASE_URL"] = "postgresql://delivery:" + quote(values["POSTGRES_PASSWORD"], safe="") + "@db:5432/delivery"
-for key in (*required, *optional, "DATABASE_URL", "STAGING_HOSTNAME"):
+for key in (*required, *optional, "DATABASE_URL", "STAGING_HOSTNAME", "STAGING_EDGE"):
     if key in values:
         value = values[key]
         if any(ord(char) < 32 or ord(char) == 39 or ord(char) == 92 for char in value):
@@ -42,7 +47,8 @@ mv -f "$runtime" runtime.env
 
 export APP_IMAGE="$REGISTRY/$REPOSITORY@$digest"
 profile=()
-if grep -Eq "^STAGING_HOSTNAME='[a-z0-9][a-z0-9.-]*'$" runtime.env; then profile=(--profile https); fi
+if grep -Eq "^STAGING_EDGE='cloudfront'$" runtime.env; then profile=(--profile cloudfront)
+elif grep -Eq "^STAGING_HOSTNAME='[a-z0-9][a-z0-9.-]*'$" runtime.env; then profile=(--profile https); fi
 compose() {
     docker compose -p delivery-w7 --env-file runtime.env -f compose.yml "${profile[@]}" "$@"
 }
